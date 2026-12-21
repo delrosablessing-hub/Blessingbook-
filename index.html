@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1877f2" />
+  <title>Blessbook</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff; --surface: #f1f4f7; --card: #ffffff; --text: #1c2b33; --muted: #465a69;
+      --border: #dee3e9; --accent: #1877f2; --danger: #dc373c; --pill: #e7f3ff; --pill-text: #1763cf;
+    }
+    [data-theme="dark"] {
+      --bg: #1c2b33; --surface: #242526; --card: #344854; --text: #f2f4f7; --muted: #a4aaad;
+      --border: #465a69; --accent: #429aff; --danger: #f05f69; --pill: rgba(255,255,255,0.12); --pill-text: #f2f4f7;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .splash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #fff; color: #1c2b33; transition: opacity .35s ease; }
+    .splash.hide { opacity: 0; pointer-events: none; }
+    .splash-bar { width: 180px; height: 4px; background: #dee3e9; border-radius: 999px; overflow: hidden; }
+    .splash-fill { height: 100%; width: 0; background: #1877f2; animation: load 1.2s linear forwards; }
+    @keyframes load { to { width: 100%; } }
+    .app { max-width: 540px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+    header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--border); }
+    .brand { font-weight: 800; font-size: 20px; color: var(--accent); }
+    .actions { display: flex; gap: 8px; }
+    button, input, textarea { font: inherit; }
+    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+    .btn:disabled { opacity: .6; cursor: default; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+    .btn-danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+    .btn-small { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+    .btn.liked { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .auth-box, .card { margin: 12px 16px; padding: 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); }
+    .field { width: 100%; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+    .pw { position: relative; }
+    .pw .field { padding-right: 44px; }
+    .eye { position: absolute; right: 6px; top: 4px; width: 36px; height: 34px; border: 0; background: transparent; cursor: pointer; font-size: 16px; color: var(--muted); }
+    .auth-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .auth-tabs button { padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; }
+    .auth-tabs button.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .msg { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: var(--danger); }
+    .msg.ok { color: #1e8e3e; }
+    .preview-img, .post-img { width: 100%; max-height: 340px; object-fit: cover; border-radius: 12px; margin-top: 8px; }
+    .progress { width: 100%; height: 4px; background: var(--border); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+    .profile-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .avatar { width: 52px; height: 52px; border-radius: 999px; object-fit: cover; background: var(--pill); color: var(--pill-text); display: grid; place-items: center; font-weight: 800; flex-shrink: 0; overflow: hidden; }
+    .avatar.sm { width: 34px; height: 34px; font-size: 13px; }
+    .post-head { display: flex; align-items: center; gap: 10px; }
+    .post-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+    .post-text { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .post-bar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .empty { text-align: center; color: var(--muted); padding: 24px 16px; font-size: 14px; }
+    .peer-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .peer-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 6px 12px; border-radius: 999px; white-space: nowrap; cursor: pointer; font-size: 13px; }
+    .peer-chip.active { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+    .chip-badge, .unread-badge { background: var(--danger); color: #fff; border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 700; }
+    .peer-chip.active .chip-badge { background: #fff; color: var(--accent); }
+    .thread { display: flex; flex-direction: column; gap: 8px; height: 320px; overflow-y: auto; padding: 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+    .bubble { max-width: 80%; padding: 8px 12px; border-radius: 14px; font-size: 14px; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .bubble.mine { align-self: flex-end; background: var(--accent); color: #fff; }
+    .bubble.theirs { align-self: flex-start; background: var(--card); border: 1px solid var(--border); color: var(--text); }
+    .bubble small { font-size: 11px; opacity: .78; }
+    .msg-compose { display: flex; gap: 8px; margin-top: 10px; }
+    .msg-compose input { flex: 1; margin-bottom: 0; }
+    .tabs { margin-top: auto; position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .tabs button { padding: 12px; border: 0; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .tabs button.active { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+    .toast { position: fixed; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #1c2b33; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; max-width: 90vw; text-align: center; }
+    .toast.show { opacity: 1; }
+    .modal { position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,.5); display: grid; place-items: center; padding: 16px; }
+    .modal .card { margin: 0; width: 100%; max-width: 420px; }
+    .comments { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .comment { display: flex; gap: 8px; align-items: flex-start; }
+    .comment-body { background: var(--surface); border-radius: 12px; padding: 6px 10px; font-size: 14px; overflow-wrap: anywhere; flex: 1; white-space: pre-wrap; }
+    .comment-body small { display: block; color: var(--muted); font-size: 11px; }
+    .comment-form { display: flex; gap: 8px; }
+    .comment-form input { flex: 1; margin-bottom: 0; }
+    .link { cursor: pointer; background: none; border: 0; padding: 0; color: var(--danger); font: inherit; font-size: 12px; }
+    .clickable { cursor: pointer; }
+    .pm-post { border-top: 1px solid var(--border); padding: 10px 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="splash" class="splash">
+    <div class="brand" style="font-size:30px;">Blessbook</div>
+    <div class="splash-bar"><div class="splash-fill"></div></div>
+  </div>
+
+  <div class="app">
+    <header>
+      <div class="brand">Blessbook</div>
+      <div class="actions">
+        <button id="themeBtn" class="btn" type="button">Sombre</button>
+        <button id="cfgBtn" class="btn" type="button" aria-label="Configuration Supabase">⚙</button>
+      </div>
+    </header>
+
+    <section id="authView" class="auth-box">
+      <h2 style="margin:0 0 8px;">Bienvenue</h2>
+      <p id="authHint" style="margin:0 0 12px;color:var(--muted);font-size:14px;"></p>
+      <div class="auth-tabs">
+        <button type="button" data-mode="login" class="active">Connexion</button>
+        <button type="button" data-mode="signup">Inscription</button>
+        <button type="button" data-mode="forgot">Mot de passe oublié</button>
+      </div>
+
+      <form id="formLogin" novalidate>
+        <input id="liEmail" class="field" type="email" autocomplete="email" placeholder="Email" />
+        <div class="pw"><input id="liPass" class="field" type="password" autocomplete="current-password" placeholder="Mot de passe" /><button class="eye" type="button" data-target="liPass" aria-label="Afficher le mot de passe">👁</button></div>
+        <button class="btn btn-primary" style="width:100%;" type="submit">Se connecter</button>
+      </form>
+
+      <form id="formSignup" class="hidden" novalidate>
+        <input id="suName" class="field" autocomplete="nickname" maxlength="40" placeholder="Pseudo" />
+        <input id="suEmail" class="field" type="email" autocomplete="email" placeholder="Email" />
+        <div class="pw"><input id="suPass" class="field" type="password" autocomplete="new-password" placeholder="Mot de passe (8 caractères min.)" /><button class="eye" type="button" data-target="suPass" aria-label="Afficher le mot de passe">👁</button></div>
+        <button class="btn btn-primary" style="width:100%;" type="submit">Créer mon compte</button>
+      </form>
+
+      <form id="formForgot" class="hidden" novalidate>
+        <input id="fpEmail" class="field" type="email" autocomplete="email" placeholder="Email du compte" />
+        <button class="btn btn-primary" style="width:100%;" type="submit">Envoyer le lien</button>
+      </form>
+      <p id="authMsg" class="msg" role="status"></p>
+    </section>
+
+    <section id="resetView" class="auth-box hidden">
+      <h2 style="margin:0 0 8px;">Nouveau mot de passe</h2>
+      <form id="formReset" novalidate>
+        <div class="pw"><input id="rsPass" class="field" type="password" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" /><button class="eye" type="button" data-target="rsPass" aria-label="Afficher le mot de passe">👁</button></div>
+        <button class="btn btn-primary" style="width:100%;" type="submit">Enregistrer</button>
+      </form>
+      <p id="resetMsg" class="msg" role="status"></p>
+    </section>
+
+    <main id="mainView" class="hidden">
+      <div id="feedTab">
+        <div class="card">
+          <textarea id="postText" class="field" rows="3" maxlength="2000" placeholder="Quoi de neuf sur Blessbook ?"></textarea>
+          <input id="postPhoto" type="file" accept="image/*" style="margin-bottom:8px;max-width:100%;" />
+          <img id="photoPreview" class="preview-img hidden" alt="Aperçu de la photo" />
+          <div id="uploadBar" class="progress hidden"><div id="uploadFill"></div></div>
+          <div class="post-bar">
+            <button id="publishBtn" class="btn btn-primary" type="button">Publier</button>
+            <button id="clearPhotoBtn" class="btn hidden" type="button">Retirer la photo</button>
+            <button id="refreshBtn" class="btn" type="button" style="margin-left:auto;">↻ Actualiser</button>
+          </div>
+        </div>
+        <div id="feedList"></div>
+      </div>
+
+      <div id="messagesTab" class="hidden">
+        <div class="card">
+          <div class="post-meta" style="margin-bottom:8px;"><strong>Messages directs</strong><span id="msgPeerLabel">Choisis un membre</span></div>
+          <div id="peerList" class="peer-list"></div>
+          <div id="threadBox" class="thread"></div>
+          <div class="msg-compose">
+            <input id="msgInput" class="field" maxlength="2000" placeholder="Écrire un message..." />
+            <button id="sendMsgBtn" class="btn btn-primary" type="button">Envoyer</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="profileTab" class="hidden">
+        <div class="card">
+          <div class="profile-head">
+            <div id="avatarBox" class="avatar">BB</div>
+            <div><h3 id="profileName" style="margin:0 0 2px;"></h3><div id="profileStats" style="color:var(--muted);font-size:13px;"></div></div>
+          </div>
+          <input id="nameInput" class="field" maxlength="40" placeholder="Pseudo" />
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:4px;">Photo de profil</label>
+          <input id="avatarFile" type="file" accept="image/*" class="field" />
+          <input id="avatarInput" class="field" type="url" placeholder="ou URL d'une image (optionnel)" />
+          <textarea id="bioInput" class="field" rows="2" maxlength="300" placeholder="Ta bio..."></textarea>
+          <div class="post-bar">
+            <button id="saveProfileBtn" class="btn btn-primary" type="button">Enregistrer</button>
+            <button id="notifBtn" class="btn" type="button">Notifs : OFF</button>
+            <button id="logoutBtn" class="btn btn-danger" type="button">Déconnexion</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <nav id="bottomTabs" class="tabs hidden">
+      <button id="tabFeed" class="active" type="button">Accueil</button>
+      <button id="tabMessages" type="button"><span>Messages</span><span id="unreadTabBadge" class="unread-badge hidden">0</span></button>
+      <button id="tabProfile" type="button">Profil</button>
+    </nav>
+  </div>
+
+  <div id="cfgModal" class="modal hidden">
+    <form id="cfgForm" class="card">
+      <h3 style="margin:0 0 10px;">Configuration Supabase</h3>
+      <input id="cfgUrl" class="field" type="url" placeholder="https://xxxx.supabase.co" />
+      <input id="cfgKey" class="field" placeholder="Clé anon (publique)" />
+      <div class="post-bar">
+        <button class="btn btn-primary" type="submit">Enregistrer</button>
+        <button id="cfgCancel" class="btn" type="button">Annuler</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="profileModal" class="modal hidden">
+    <div class="card" style="max-height:85vh;overflow-y:auto;"><div id="pmBody"></div></div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+    // Renseigne ces deux valeurs avant de déployer : les membres n'auront rien à configurer.
+    // La clé "anon" est publique par conception ; la sécurité repose sur les règles RLS (schema.sql).
+    const DEFAULT_CFG = { url: "https://rmlfkspqwfzltonogbsw.supabase.co", key: "sb_publishable_62MJuRf2pUMsJ2fMVE99qA_iyx3Mt0D" };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const safeUrl = (u) => { try { const x = new URL(String(u || "").trim()); return (x.protocol === "https:" || x.protocol === "http:") ? x.href : ""; } catch { return ""; } };
+    const initials = (n) => esc((n || "?").trim().slice(0, 2).toUpperCase() || "?");
+    const fmtDate = (d) => new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    const lsGet = (k, d = null) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
+    const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+    const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(16).slice(2));
+    let toastTimer;
+    const toast = (msg) => { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600); };
+    const avatarHtml = (name, url, cls = "") => {
+      const u = safeUrl(url);
+      return u ? `<img class="avatar ${cls}" src="${esc(u)}" alt="" referrerpolicy="no-referrer" />` : `<div class="avatar ${cls}">${initials(name)}</div>`;
+    };
+
+    let config = (() => { try { const c = JSON.parse(lsGet("bb_sb", "null")); if (c && c.url && c.key) return c; } catch {} return { ...DEFAULT_CFG }; })();
+    let notifEnabled = lsGet("bb_notif") === "1";
+    let sb = null, authSub = null, me = null, profile = { display_name: "", bio: "", avatar_url: "" };
+    let posts = [], likedIds = new Set(), draftFile = null, recovering = false, currentTab = "feed";
+    let peers = [], activePeerId = null, thread = [], unreadBySender = new Map(), msgChannel = null;
+
+    setTimeout(() => $("splash").classList.add("hide"), 1200);
+
+    /* ---------- Thème ---------- */
+    const applyTheme = (t) => { document.documentElement.dataset.theme = t; lsSet("bb_theme", t); $("themeBtn").textContent = t === "dark" ? "Clair" : "Sombre"; };
+    applyTheme(lsGet("bb_theme", "light"));
+    $("themeBtn").onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+    /* ---------- Notifications ---------- */
+    const syncNotifButton = () => {
+      const ok = "Notification" in window && Notification.permission === "granted";
+      $("notifBtn").textContent = !("Notification" in window) ? "Notifs : N/A" : (notifEnabled && ok ? "Notifs : ON" : "Notifs : OFF");
+    };
+    $("notifBtn").onclick = async () => {
+      if (!("Notification" in window)) return toast("Notifications non supportées");
+      if (notifEnabled && Notification.permission === "granted") { notifEnabled = false; lsSet("bb_notif", "0"); syncNotifButton(); return toast("Notifications désactivées"); }
+      const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      notifEnabled = perm === "granted"; lsSet("bb_notif", notifEnabled ? "1" : "0"); syncNotifButton();
+      toast(notifEnabled ? "Notifications activées" : "Permission refusée");
+    };
+    const showBrowserNotification = (senderId, body) => {
+      if (!notifEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+      const peer = peers.find((p) => p.id === senderId);
+      const title = peer?.display_name ? `Blessbook • ${peer.display_name}` : "Blessbook • Nouveau message";
+      const opts = { body: (body || "").slice(0, 120), tag: `bb-msg-${senderId}`, icon: "./icon-192.png" };
+      const fallback = () => { try { new Notification(title, opts); } catch {} };
+      if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then((r) => r.showNotification(title, opts)).catch(fallback);
+      else fallback();
+    };
+
+    /* ---------- Configuration Supabase (formulaire intégré) ---------- */
+    $("cfgBtn").onclick = () => { $("cfgUrl").value = config.url || ""; $("cfgKey").value = config.key || ""; $("cfgModal").classList.remove("hidden"); };
+    $("cfgCancel").onclick = () => $("cfgModal").classList.add("hidden");
+    $("cfgForm").onsubmit = (e) => {
+      e.preventDefault();
+      config = { url: $("cfgUrl").value.trim(), key: $("cfgKey").value.trim() };
+      lsSet("bb_sb", JSON.stringify(config));
+      $("cfgModal").classList.add("hidden");
+      initSupabase(); toast(sb ? "Supabase prêt" : "Clés effacées");
+    };
+
+    /* ---------- Authentification ---------- */
+    const setAuthMsg = (t, ok = false) => { $("authMsg").textContent = t; $("authMsg").className = ok ? "msg ok" : "msg"; };
+    document.querySelectorAll(".auth-tabs button").forEach((b) => b.onclick = () => {
+      document.querySelectorAll(".auth-tabs button").forEach((x) => x.classList.toggle("active", x === b));
+      $("formLogin").classList.toggle("hidden", b.dataset.mode !== "login");
+      $("formSignup").classList.toggle("hidden", b.dataset.mode !== "signup");
+      $("formForgot").classList.toggle("hidden", b.dataset.mode !== "forgot");
+      setAuthMsg("");
+    });
+    document.addEventListener("click", (e) => {
+      const eye = e.target.closest(".eye"); if (!eye) return;
+      const inp = $(eye.dataset.target); const show = inp.type === "password";
+      inp.type = show ? "text" : "password"; eye.textContent = show ? "🙈" : "👁";
+    });
+    const busy = (form, on) => form.querySelectorAll("button[type=submit]").forEach((b) => b.disabled = on);
+    const redirectUrl = () => location.origin + location.pathname;
+
+    $("formLogin").onsubmit = async (e) => {
+      e.preventDefault(); if (!sb) return setAuthMsg("Configure Supabase via ⚙.");
+      const email = $("liEmail").value.trim().toLowerCase(), password = $("liPass").value;
+      if (!email || !password) return setAuthMsg("Email et mot de passe requis.");
+      busy(e.target, true); setAuthMsg("Connexion en cours…", true);
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      busy(e.target, false);
+      if (error) return setAuthMsg(error.message);
+      $("liPass").value = ""; // la suite est gérée par onAuthStateChange
+    };
+    $("formSignup").onsubmit = async (e) => {
+      e.preventDefault(); if (!sb) return setAuthMsg("Configure Supabase via ⚙.");
+      const name = $("suName").value.trim(), email = $("suEmail").value.trim().toLowerCase(), password = $("suPass").value;
+      if (!name || !email.includes("@") || password.length < 8) return setAuthMsg("Pseudo, email et mot de passe (8 caractères min.) requis.");
+      busy(e.target, true); setAuthMsg("Création du compte…", true);
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name }, emailRedirectTo: redirectUrl() } });
+      busy(e.target, false);
+      if (error) return setAuthMsg(error.message);
+      if (!data.session) setAuthMsg("Compte créé. Confirme ton email puis connecte-toi.", true);
+    };
+    $("formForgot").onsubmit = async (e) => {
+      e.preventDefault(); if (!sb) return setAuthMsg("Configure Supabase via ⚙.");
+      const email = $("fpEmail").value.trim().toLowerCase();
+      if (!email.includes("@")) return setAuthMsg("Email invalide.");
+      busy(e.target, true);
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
+      busy(e.target, false);
+      setAuthMsg(error ? error.message : "Si ce compte existe, un lien vient d'être envoyé.", !error);
+    };
+    $("formReset").onsubmit = async (e) => {
+      e.preventDefault();
+      const password = $("rsPass").value;
+      if (password.length < 8) { $("resetMsg").textContent = "8 caractères minimum."; return; }
+      busy(e.target, true);
+      const { error } = await sb.auth.updateUser({ password });
+      busy(e.target, false);
+      if (error) { $("resetMsg").textContent = error.message; return; }
+      recovering = false; $("rsPass").value = ""; $("resetMsg").textContent = ""; toast("Mot de passe modifié"); syncUI();
+    };
+    $("logoutBtn").onclick = async () => { if (sb) await sb.auth.signOut(); };
+
+    /* ---------- Session ---------- */
+    function initSupabase() {
+      if (authSub) { authSub.unsubscribe(); authSub = null; }
+      teardownRealtime();
+      me = null; posts = []; peers = []; thread = []; activePeerId = null; unreadBySender = new Map();
+      sb = (config.url && config.key && window.supabase) ? window.supabase.createClient(config.url, config.key) : null;
+      $("authHint").textContent = sb ? "Connecte-toi ou crée un compte pour accéder au fil." : (window.supabase ? "Configure Supabase via ⚙ pour activer l'application." : "Impossible de charger Supabase. Vérifie ta connexion.");
+      syncUI();
+      if (!sb) return;
+      const { data } = sb.auth.onAuthStateChange((event, session) => {
+        // Pas d'appel Supabase directement dans ce callback (risque de blocage) : on le diffère.
+        setTimeout(() => {
+          if (event === "PASSWORD_RECOVERY") recovering = true;
+          handleSession(session?.user || null, event);
+        }, 0);
+      });
+      authSub = data.subscription;
+    }
+
+    async function handleSession(user, event) {
+      if (!user) { teardownRealtime(); me = null; posts = []; peers = []; thread = []; activePeerId = null; unreadBySender = new Map(); recovering = false; return syncUI(); }
+      if (me && me.id === user.id && event !== "PASSWORD_RECOVERY") { me = user; return; }
+      me = user;
+      try {
+        await loadProfile();
+        await Promise.all([loadFeed(), loadPeers()]);
+        await refreshUnread();
+        setupRealtime();
+        if (event === "SIGNED_IN") toast("Connecté");
+      } catch (err) { toast(err.message || "Erreur de chargement"); }
+      syncUI();
+    }
+
+    async function loadProfile() {
+      const { data } = await sb.from("profiles").select("display_name,bio,avatar_url").eq("id", me.id).maybeSingle();
+      if (data) { profile = data; return; }
+      const name = me.user_metadata?.display_name || (me.email || "membre").split("@")[0];
+      await sb.from("profiles").upsert({ id: me.id, display_name: name, bio: "", avatar_url: "" });
+      profile = { display_name: name, bio: "", avatar_url: "" };
+    }
+
+    function syncUI() {
+      const logged = Boolean(me);
+      $("authView").classList.toggle("hidden", logged || recovering);
+      $("resetView").classList.toggle("hidden", !recovering);
+      const showApp = logged && !recovering;
+      $("mainView").classList.toggle("hidden", !showApp);
+      $("bottomTabs").classList.toggle("hidden", !showApp);
+      if (!showApp) return;
+      $("profileName").textContent = profile.display_name || me.email;
+      $("nameInput").value = profile.display_name || "";
+      $("avatarInput").value = profile.avatar_url || "";
+      $("bioInput").value = profile.bio || "";
+      $("avatarBox").outerHTML = avatarHtml(profile.display_name || me.email, profile.avatar_url).replace("<div", '<div id="avatarBox"').replace("<img", '<img id="avatarBox"');
+      renderFeed(); renderUnreadBadge(); renderPeers(); renderThread(); syncNotifButton();
+    }
+
+    /* ---------- Onglets ---------- */
+    function switchTab(t) {
+      currentTab = t;
+      $("feedTab").classList.toggle("hidden", t !== "feed");
+      $("messagesTab").classList.toggle("hidden", t !== "messages");
+      $("profileTab").classList.toggle("hidden", t !== "profile");
+      $("tabFeed").classList.toggle("active", t === "feed");
+      $("tabMessages").classList.toggle("active", t === "messages");
+      $("tabProfile").classList.toggle("active", t === "profile");
+      if (t === "messages" && activePeerId) openThread(activePeerId);
+    }
+    $("tabFeed").onclick = () => switchTab("feed");
+    $("tabMessages").onclick = () => switchTab("messages");
+    $("tabProfile").onclick = () => switchTab("profile");
+
+    /* ---------- Fil d'actualité ---------- */
+    async function loadFeed() {
+      const [{ data: rows, error }, { data: likes }] = await Promise.all([
+        sb.from("posts").select("id,author_id,content,image_url,likes_count,comments_count,created_at,profiles(display_name,avatar_url)").order("created_at", { ascending: false }).limit(50),
+        sb.from("post_likes").select("post_id").eq("user_id", me.id)
+      ]);
+      if (error) throw error;
+      posts = rows || []; likedIds = new Set((likes || []).map((l) => l.post_id));
+    }
+
+    let openComments = new Set(), commentsByPost = new Map(), commentDrafts = new Map();
+
+    function renderComments(id) {
+      const list = commentsByPost.get(id);
+      let items;
+      if (list === undefined) items = '<div class="empty" style="padding:8px">Chargement…</div>';
+      else if (!list.length) items = '<div class="empty" style="padding:8px">Aucun commentaire. Lance la discussion !</div>';
+      else items = list.map((c) => `
+        <div class="comment">
+          <span class="clickable" data-profile="${esc(c.author_id)}">${avatarHtml(c.profiles?.display_name, c.profiles?.avatar_url, "sm")}</span>
+          <div class="comment-body">
+            <strong class="clickable" data-profile="${esc(c.author_id)}">${esc(c.profiles?.display_name || "Membre")}</strong>
+            <small>${esc(fmtDate(c.created_at))}</small>
+            ${esc(c.content)}
+            ${c.author_id === me.id ? ` <button type="button" class="link" data-cdel="${esc(String(c.id))}" data-cpost="${esc(id)}">Supprimer</button>` : ""}
+          </div>
+        </div>`).join("");
+      return `<div class="comments">${items}
+        <div class="comment-form">
+          <input class="field" data-cinput="${esc(id)}" maxlength="500" placeholder="Écrire un commentaire..." value="${esc(commentDrafts.get(id) || "")}" />
+          <button type="button" class="btn btn-primary btn-small" data-csend="${esc(id)}">Envoyer</button>
+        </div></div>`;
+    }
+
+    function renderPostCard(p) {
+      const name = p.profiles?.display_name || "Membre";
+      const img = safeUrl(p.image_url);
+      const liked = likedIds.has(p.id);
+      const open = openComments.has(p.id);
+      const mineP = p.author_id === me.id;
+      return `
+      <article class="card" data-id="${esc(p.id)}">
+        <div class="post-head clickable" data-profile="${esc(p.author_id)}">
+          ${avatarHtml(name, p.profiles?.avatar_url, "sm")}
+          <div><strong>${esc(name)}</strong><div class="post-meta">${esc(fmtDate(p.created_at))}</div></div>
+        </div>
+        ${p.content ? `<p class="post-text">${esc(p.content)}</p>` : ""}
+        ${img ? `<img class="post-img" src="${esc(img)}" alt="Photo de la publication" loading="lazy" referrerpolicy="no-referrer" />` : ""}
+        <div class="post-bar">
+          <button type="button" class="btn btn-small ${liked ? "liked" : ""}" data-like="${esc(p.id)}">${liked ? "♥" : "♡"} ${Number(p.likes_count) || 0}</button>
+          <button type="button" class="btn btn-small ${open ? "liked" : ""}" data-comments="${esc(p.id)}">💬 ${Number(p.comments_count) || 0}</button>
+          ${mineP
+            ? `<button type="button" class="btn btn-small btn-danger" data-del="${esc(p.id)}">Supprimer</button>`
+            : `<button type="button" class="btn btn-small" data-dm="${esc(p.author_id)}">✉ Message</button>
+               <button type="button" class="btn btn-small" data-report="${esc(p.id)}">Signaler</button>`}
+        </div>
+        ${open ? renderComments(p.id) : ""}
+      </article>`;
+    }
+
+    function renderFeed() {
+      const mine = posts.filter((p) => p.author_id === me.id).length;
+      $("profileStats").textContent = `${mine} publication(s)`;
+      if (!posts.length) { $("feedList").innerHTML = '<div class="empty">Aucune publication pour le moment. Écris la première !</div>'; return; }
+      $("feedList").innerHTML = posts.map(renderPostCard).join("");
+    }
+
+    function rerenderPost(id, focusInput = false) {
+      const p = posts.find((x) => x.id === id);
+      const el = $("feedList").querySelector(`[data-id="${CSS.escape(id)}"]`);
+      if (!p || !el) return;
+      el.outerHTML = renderPostCard(p);
+      if (focusInput) { const i = $("feedList").querySelector(`[data-cinput="${CSS.escape(id)}"]`); if (i) i.focus(); }
+    }
+
+    async function toggleComments(id) {
+      if (openComments.has(id)) { openComments.delete(id); return rerenderPost(id); }
+      openComments.add(id); rerenderPost(id);
+      const { data, error } = await sb.from("comments").select("id,author_id,content,created_at,profiles(display_name,avatar_url)")
+        .eq("post_id", id).order("created_at", { ascending: true }).limit(100);
+      if (error) { openComments.delete(id); rerenderPost(id); return toast(error.message); }
+      commentsByPost.set(id, data || []); rerenderPost(id, true);
+    }
+    async function sendComment(id) {
+      const input = $("feedList").querySelector(`[data-cinput="${CSS.escape(id)}"]`);
+      const content = (input ? input.value : commentDrafts.get(id) || "").trim();
+      if (!content) return;
+      const { data, error } = await sb.from("comments").insert({ post_id: id, author_id: me.id, content })
+        .select("id,author_id,content,created_at,profiles(display_name,avatar_url)").single();
+      if (error) return toast(error.message);
+      const list = commentsByPost.get(id) || []; list.push(data); commentsByPost.set(id, list);
+      const p = posts.find((x) => x.id === id); if (p) p.comments_count = (p.comments_count || 0) + 1;
+      commentDrafts.delete(id); rerenderPost(id, true);
+    }
+    async function deleteComment(postId, cid) {
+      const { error } = await sb.from("comments").delete().eq("id", cid).eq("author_id", me.id);
+      if (error) return toast(error.message);
+      commentsByPost.set(postId, (commentsByPost.get(postId) || []).filter((c) => String(c.id) !== String(cid)));
+      const p = posts.find((x) => x.id === postId); if (p) p.comments_count = Math.max(0, (p.comments_count || 1) - 1);
+      rerenderPost(postId);
+    }
+
+    $("feedList").addEventListener("click", async (e) => {
+      const t = (sel) => e.target.closest(sel);
+      let el;
+      if ((el = t("[data-like]"))) return toggleLike(el.dataset.like);
+      if ((el = t("[data-comments]"))) return toggleComments(el.dataset.comments);
+      if ((el = t("[data-csend]"))) return sendComment(el.dataset.csend);
+      if ((el = t("[data-cdel]"))) return deleteComment(el.dataset.cpost, el.dataset.cdel);
+      if ((el = t("[data-del]"))) return deletePost(el.dataset.del);
+      if ((el = t("[data-report]"))) return reportPost(el.dataset.report);
+      if ((el = t("[data-dm]"))) return startDm(el.dataset.dm);
+      if ((el = t("[data-profile]"))) return openProfile(el.dataset.profile);
+    });
+    $("feedList").addEventListener("input", (e) => { const i = e.target.closest("[data-cinput]"); if (i) commentDrafts.set(i.dataset.cinput, i.value); });
+    $("feedList").addEventListener("keydown", (e) => { const i = e.target.closest("[data-cinput]"); if (i && e.key === "Enter") { e.preventDefault(); sendComment(i.dataset.cinput); } });
+
+    /* ---------- Profils des autres membres + message direct ---------- */
+    function closeProfile() { $("profileModal").classList.add("hidden"); }
+    async function openProfile(id) {
+      if (id === me.id) { closeProfile(); return switchTab("profile"); }
+      $("pmBody").innerHTML = '<div class="empty">Chargement…</div>';
+      $("profileModal").classList.remove("hidden");
+      const [{ data: prof }, { data: rows }] = await Promise.all([
+        sb.from("profiles").select("id,display_name,bio,avatar_url").eq("id", id).maybeSingle(),
+        sb.from("posts").select("id,content,image_url,created_at").eq("author_id", id).order("created_at", { ascending: false }).limit(20)
+      ]);
+      if (!prof) { $("pmBody").innerHTML = '<div class="empty">Profil introuvable.</div><button class="btn" data-pmclose>Fermer</button>'; return; }
+      const list = (rows || []).map((r) => {
+        const img = safeUrl(r.image_url);
+        return `<div class="pm-post"><div class="post-meta">${esc(fmtDate(r.created_at))}</div>
+          ${r.content ? `<p class="post-text">${esc(r.content)}</p>` : ""}
+          ${img ? `<img class="post-img" src="${esc(img)}" alt="Photo" loading="lazy" referrerpolicy="no-referrer" />` : ""}</div>`;
+      }).join("") || '<div class="empty">Aucune publication.</div>';
+      $("pmBody").innerHTML = `
+        <div class="profile-head">${avatarHtml(prof.display_name, prof.avatar_url)}
+          <div><h3 style="margin:0 0 2px;">${esc(prof.display_name || "Membre")}</h3>
+          <div style="color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;">${esc(prof.bio || "Pas encore de bio.")}</div></div></div>
+        <div class="post-bar" style="margin-bottom:6px;">
+          <button type="button" class="btn btn-primary" data-dm="${esc(prof.id)}">✉ Message</button>
+          <button type="button" class="btn" data-pmclose>Fermer</button>
+        </div>${list}`;
+    }
+    $("profileModal").addEventListener("click", (e) => {
+      if (e.target === $("profileModal") || e.target.closest("[data-pmclose]")) return closeProfile();
+      const d = e.target.closest("[data-dm]"); if (d) startDm(d.dataset.dm);
+    });
+    async function startDm(id) {
+      closeProfile();
+      if (!peers.some((p) => p.id === id)) await loadPeers();
+      activePeerId = null; switchTab("messages");
+      await openThread(id);
+    }
+
+    async function toggleLike(id) {
+      const p = posts.find((x) => x.id === id); if (!p) return;
+      const was = likedIds.has(id);
+      if (was) { likedIds.delete(id); p.likes_count = Math.max(0, (p.likes_count || 0) - 1); } else { likedIds.add(id); p.likes_count = (p.likes_count || 0) + 1; }
+      renderFeed();
+      const { error } = was ? await sb.from("post_likes").delete().match({ post_id: id, user_id: me.id }) : await sb.from("post_likes").insert({ post_id: id, user_id: me.id });
+      if (error) {
+        if (was) { likedIds.add(id); p.likes_count++; } else { likedIds.delete(id); p.likes_count = Math.max(0, p.likes_count - 1); }
+        renderFeed(); toast(error.message);
+      }
+    }
+    async function deletePost(id) {
+      if (!confirm("Supprimer cette publication ?")) return;
+      const { error } = await sb.from("posts").delete().eq("id", id).eq("author_id", me.id);
+      if (error) return toast(error.message);
+      posts = posts.filter((p) => p.id !== id); renderFeed(); toast("Publication supprimée");
+    }
+    async function reportPost(id) {
+      const { error } = await sb.from("reports").insert({ post_id: id, reporter_id: me.id, reason: "Signalement utilisateur" });
+      toast(error ? (error.code === "23505" ? "Déjà signalé" : error.message) : "Signalement enregistré");
+    }
+    $("refreshBtn").onclick = async () => { try { await loadFeed(); renderFeed(); toast("Fil actualisé"); } catch (e) { toast(e.message); } };
+
+    /* ---------- Publication (texte + photo avec aperçu) ---------- */
+    function resetComposer() {
+      $("postText").value = ""; $("postPhoto").value = ""; draftFile = null;
+      $("photoPreview").classList.add("hidden"); $("photoPreview").removeAttribute("src"); $("clearPhotoBtn").classList.add("hidden");
+    }
+    $("postPhoto").onchange = (e) => {
+      const f = e.target.files?.[0] || null;
+      if (f && !f.type.startsWith("image/")) { e.target.value = ""; return toast("Choisis une image"); }
+      if (f && f.size > 15 * 1024 * 1024) { e.target.value = ""; return toast("Image trop lourde (15 Mo max)"); }
+      draftFile = f;
+      if (!f) { $("photoPreview").classList.add("hidden"); $("clearPhotoBtn").classList.add("hidden"); return; }
+      const r = new FileReader(); r.onload = () => { $("photoPreview").src = r.result; $("photoPreview").classList.remove("hidden"); $("clearPhotoBtn").classList.remove("hidden"); }; r.readAsDataURL(f);
+    };
+    $("clearPhotoBtn").onclick = () => { $("postPhoto").value = ""; draftFile = null; $("photoPreview").classList.add("hidden"); $("clearPhotoBtn").classList.add("hidden"); };
+
+    // Réduit la photo (1280 px max, JPEG) avant l'envoi pour économiser data et stockage.
+    async function compressImage(file) {
+      try {
+        if (file.type === "image/gif") return file;
+        const bmp = await createImageBitmap(file);
+        const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement("canvas"); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.82));
+        return blob && blob.size < file.size ? blob : file;
+      } catch { return file; }
+    }
+
+    $("publishBtn").onclick = async () => {
+      const content = $("postText").value.trim();
+      if (!content && !draftFile) return toast("Ajoute un texte ou une photo");
+      $("publishBtn").disabled = true;
+      try {
+        let imageUrl = "";
+        if (draftFile) {
+          const blob = await compressImage(draftFile);
+          const ext = blob.type === "image/gif" ? "gif" : "jpg";
+          const path = `${me.id}/${uuid()}.${ext}`;
+          $("uploadBar").classList.remove("hidden"); $("uploadFill").style.width = "40%";
+          const { error: upErr } = await sb.storage.from("post-images").upload(path, blob, { upsert: false, contentType: blob.type || "image/jpeg" });
+          if (upErr) throw upErr;
+          $("uploadFill").style.width = "100%";
+          imageUrl = sb.storage.from("post-images").getPublicUrl(path).data.publicUrl;
+        }
+        const { error } = await sb.from("posts").insert({ author_id: me.id, content, image_url: imageUrl });
+        if (error) throw error;
+        resetComposer(); toast("Publication envoyée");
+        await loadFeed(); renderFeed();
+      } catch (e) { toast(e.message || "Erreur d'envoi"); }
+      finally { $("publishBtn").disabled = false; setTimeout(() => { $("uploadBar").classList.add("hidden"); $("uploadFill").style.width = "0"; }, 400); }
+    };
+
+    /* ---------- Messages directs ---------- */
+    async function loadPeers() {
+      const { data } = await sb.from("profiles").select("id,display_name,avatar_url").neq("id", me.id).order("display_name").limit(200);
+      peers = data || [];
+    }
+    const renderUnreadBadge = () => {
+      const total = [...unreadBySender.values()].reduce((a, b) => a + b, 0);
+      $("unreadTabBadge").textContent = total > 99 ? "99+" : String(total);
+      $("unreadTabBadge").classList.toggle("hidden", total <= 0);
+    };
+    async function refreshUnread() {
+      const { data } = await sb.from("messages").select("sender_id").eq("recipient_id", me.id).is("read_at", null);
+      const next = new Map(); (data || []).forEach((r) => next.set(r.sender_id, (next.get(r.sender_id) || 0) + 1));
+      unreadBySender = next; renderUnreadBadge(); renderPeers();
+    }
+    function renderPeers() {
+      if (!peers.length) { $("peerList").innerHTML = '<span style="color:var(--muted);font-size:13px;">Aucun autre membre pour le moment.</span>'; return; }
+      $("peerList").innerHTML = peers.map((p) => {
+        const n = unreadBySender.get(p.id) || 0;
+        return `<button type="button" class="peer-chip ${p.id === activePeerId ? "active" : ""}" data-peer="${esc(p.id)}">${esc(p.display_name || "Membre")}${n ? `<span class="chip-badge">${n}</span>` : ""}</button>`;
+      }).join("");
+    }
+    $("peerList").addEventListener("click", (e) => { const b = e.target.closest("[data-peer]"); if (b) openThread(b.dataset.peer); });
+
+    function renderThread() {
+      const peer = peers.find((p) => p.id === activePeerId);
+      $("msgPeerLabel").textContent = peer ? (peer.display_name || "Membre") : "Choisis un membre";
+      if (!peer) { $("threadBox").innerHTML = '<div class="empty">Sélectionne un membre pour discuter.</div>'; return; }
+      if (!thread.length) { $("threadBox").innerHTML = '<div class="empty">Aucun message. Dis bonjour !</div>'; return; }
+      $("threadBox").innerHTML = thread.map((m) => `<div class="bubble ${m.sender_id === me.id ? "mine" : "theirs"}">${esc(m.content)}<small>${esc(fmtDate(m.created_at))}</small></div>`).join("");
+      $("threadBox").scrollTop = $("threadBox").scrollHeight;
+    }
+    async function openThread(peerId) {
+      activePeerId = peerId; thread = []; renderPeers(); renderThread();
+      const a = me.id, b = peerId;
+      const { data, error } = await sb.from("messages").select("id,sender_id,recipient_id,content,created_at")
+        .or(`and(sender_id.eq.${a},recipient_id.eq.${b}),and(sender_id.eq.${b},recipient_id.eq.${a})`)
+        .order("created_at", { ascending: true }).limit(200);
+      if (error) return toast(error.message);
+      if (activePeerId !== peerId) return;
+      thread = data || []; renderThread();
+      if (unreadBySender.get(peerId)) { await sb.rpc("mark_messages_read", { peer: peerId }); unreadBySender.delete(peerId); renderUnreadBadge(); renderPeers(); }
+    }
+    async function sendMessage() {
+      const content = $("msgInput").value.trim();
+      if (!activePeerId) return toast("Choisis d'abord un membre");
+      if (!content) return;
+      $("sendMsgBtn").disabled = true;
+      const { data, error } = await sb.from("messages").insert({ sender_id: me.id, recipient_id: activePeerId, content }).select("id,sender_id,recipient_id,content,created_at").single();
+      $("sendMsgBtn").disabled = false;
+      if (error) return toast(error.message);
+      $("msgInput").value = ""; thread.push(data); renderThread();
+    }
+    $("sendMsgBtn").onclick = sendMessage;
+    $("msgInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendMessage(); } });
+
+    function setupRealtime() {
+      teardownRealtime();
+      msgChannel = sb.channel("bb-msgs-" + me.id)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `recipient_id=eq.${me.id}` }, async (payload) => {
+          const m = payload.new;
+          if (!peers.some((p) => p.id === m.sender_id)) await loadPeers();
+          const viewing = currentTab === "messages" && activePeerId === m.sender_id && !document.hidden;
+          if (viewing) { thread.push(m); renderThread(); sb.rpc("mark_messages_read", { peer: m.sender_id }); }
+          else { unreadBySender.set(m.sender_id, (unreadBySender.get(m.sender_id) || 0) + 1); renderUnreadBadge(); renderPeers(); showBrowserNotification(m.sender_id, m.content); }
+        })
+        .subscribe();
+    }
+    function teardownRealtime() { if (msgChannel && sb) { sb.removeChannel(msgChannel); } msgChannel = null; }
+
+    /* ---------- Profil ---------- */
+    $("saveProfileBtn").onclick = async () => {
+      const display_name = $("nameInput").value.trim();
+      const avatar_url = $("avatarInput").value.trim();
+      if (!display_name) return toast("Le pseudo ne peut pas être vide");
+      if (avatar_url && !safeUrl(avatar_url)) return toast("URL d'avatar invalide");
+      const next = { display_name, bio: $("bioInput").value.trim(), avatar_url };
+      const { error } = await sb.from("profiles").update(next).eq("id", me.id);
+      if (error) return toast(error.message);
+      profile = next; syncUI(); toast("Profil enregistré");
+    };
+
+    async function squareAvatar(file) {
+      const bmp = await createImageBitmap(file);
+      const side = Math.min(bmp.width, bmp.height);
+      const c = document.createElement("canvas"); c.width = c.height = 256;
+      c.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
+      return new Promise((res) => c.toBlob(res, "image/jpeg", 0.85));
+    }
+    $("avatarFile").onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      if (!f.type.startsWith("image/")) { e.target.value = ""; return toast("Choisis une image"); }
+      toast("Envoi de la photo…");
+      try {
+        const blob = await squareAvatar(f);
+        if (!blob) throw new Error("Image illisible");
+        const path = `${me.id}/avatar-${Date.now()}.jpg`;
+        const { error } = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (error) throw error;
+        const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+        const { error: e2 } = await sb.from("profiles").update({ avatar_url: url }).eq("id", me.id);
+        if (e2) throw e2;
+        profile.avatar_url = url; await loadFeed(); syncUI(); toast("Photo de profil mise à jour");
+      } catch (err) { toast(err.message || "Erreur d'envoi"); }
+      finally { e.target.value = ""; }
+    };
+
+    /* ---------- Démarrage ---------- */
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && me && sb) refreshUnread(); });
+    if ("serviceWorker" in navigator) {
+      addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").then((r) => r.update()).catch(() => {}));
+    }
+    initSupabase();
+  </script>
+</body>
+</html>
