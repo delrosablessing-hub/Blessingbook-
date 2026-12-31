@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1877f2" />
+  <title>Blessbook</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff; --surface: #f1f4f7; --card: #ffffff; --text: #1c2b33; --muted: #465a69;
+      --border: #dee3e9; --accent: #1877f2; --danger: #dc373c; --pill: #e7f3ff; --pill-text: #1763cf;
+    }
+    [data-theme="dark"] {
+      --bg: #000000; --surface: #1c1c1e; --card: #0f0f10; --text: #f0f2f5; --muted: #9a9fa5;
+      --border: #2c2c2e; --accent: #4aa0ff; --danger: #f05f69; --pill: rgba(255,255,255,0.12); --pill-text: #f2f4f7;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    .splash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #fff; color: #1c2b33; transition: opacity .35s ease; }
+    .splash.hide { opacity: 0; pointer-events: none; }
+    .splash-bar { width: 180px; height: 4px; background: #dee3e9; border-radius: 999px; overflow: hidden; }
+    .splash-fill { height: 100%; width: 0; background: #1877f2; animation: load 1.2s linear forwards; }
+    @keyframes load { to { width: 100%; } }
+    .app { max-width: 540px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+    header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--border); }
+    .brand { font-weight: 800; font-size: 20px; color: var(--accent); }
+    .actions { display: flex; gap: 8px; }
+    button, input, textarea { font: inherit; }
+    .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+    .btn:disabled { opacity: .6; cursor: default; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+    .btn-danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+    .btn-small { padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+    .btn.liked { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+    .auth-box, .card { margin: 12px 16px; padding: 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); }
+    .field { width: 100%; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+    .pw { position: relative; }
+    .pw .field { padding-right: 44px; }
+    .eye { position: absolute; right: 6px; top: 4px; width: 36px; height: 34px; border: 0; background: transparent; cursor: pointer; font-size: 16px; color: var(--muted); }
+    .auth-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .auth-tabs button { padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; }
+    .auth-tabs button.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .msg { min-height: 18px; margin: 10px 0 0; font-size: 13px; color: var(--danger); }
+    .msg.ok { color: #1e8e3e; }
+    .preview-img, .post-img { width: 100%; max-height: 340px; object-fit: cover; border-radius: 12px; margin-top: 8px; }
+    .progress { width: 100%; height: 4px; background: var(--border); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress > div { height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+    .profile-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .avatar { width: 52px; height: 52px; border-radius: 999px; object-fit: cover; background: var(--pill); color: var(--pill-text); display: grid; place-items: center; font-weight: 800; flex-shrink: 0; overflow: hidden; }
+    .avatar.sm { width: 34px; height: 34px; font-size: 13px; }
+    .post-head { display: flex; align-items: center; gap: 10px; }
+    .post-meta { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+    .post-text { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .post-bar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .empty { text-align: center; color: var(--muted); padding: 24px 16px; font-size: 14px; }
+    .peer-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .peer-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 6px 12px; border-radius: 999px; white-space: nowrap; cursor: pointer; font-size: 13px; }
+    .peer-chip.active { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
+    .chip-badge, .unread-badge { background: var(--danger); color: #fff; border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 700; }
+    .peer-chip.active .chip-badge { background: #fff; color: var(--accent); }
+    .thread { display: flex; flex-direction: column; gap: 8px; height: 320px; overflow-y: auto; padding: 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+    .bubble { max-width: 80%; padding: 8px 12px; border-radius: 14px; font-size: 14px; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .bubble.mine { align-self: flex-end; background: var(--accent); color: #fff; }
+    .bubble.theirs { align-self: flex-start; background: var(--card); border: 1px solid var(--border); color: var(--text); }
+    .bubble small { font-size: 11px; opacity: .78; }
+    .msg-compose { display: flex; gap: 8px; margin-top: 10px; }
+    .msg-compose input { flex: 1; margin-bottom: 0; }
+    .tabs { margin-top: auto; position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--card); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .tabs button { padding: 12px; border: 0; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .tabs button.active { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+    .toast { position: fixed; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #1c2b33; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; max-width: 90vw; text-align: center; }
+    .toast.show { opacity: 1; }
+    .modal { position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,.5); display: grid; place-items: center; padding: 16px; }
+    .modal .card { margin: 0; width: 100%; max-width: 420px; }
+    .comments { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .comment { display: flex; gap: 8px; align-items: flex-start; }
+    .comment-body { background: var(--surface); border-radius: 12px; padding: 6px 10px; font-size: 14px; overflow-wrap: anywhere; flex: 1; white-space: pre-wrap; }
+    .comment-body small { display: block; color: var(--muted); font-size: 11px; }
+    .comment-form { display: flex; gap: 8px; }
+    .comment-form input { flex: 1; margin-bottom: 0; }
+    .link { cursor: pointer; background: none; border: 0; padding: 0; color: var(--danger); font: inherit; font-size: 12px; }
+    .clickable { cursor: pointer; }
+    .pm-post { border-top: 1px solid var(--border); padding: 10px 0; }
+    .cover { height: 110px; background: linear-gradient(135deg,#1877f2,#7048e8); background-size: cover; background-position: center; }
+    .menu { position: absolute; right: 0; top: 38px; z-index: 5; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+    .counts { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; margin: 8px 0; }
+    .picker { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 6px 10px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+    .picker button { background: none; border: 0; font-size: 26px; cursor: pointer; padding: 2px; }
+    [data-like] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+    .loader { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: rgba(0,0,0,.45); color: #fff; font-weight: 600; }
+    .dots { position: relative; width: 46px; height: 46px; }
+    .dots i { position: absolute; inset: 0; animation: dspin 2.4s cubic-bezier(.3,.4,.7,.6) infinite; }
+    .dots i::before { content: ""; position: absolute; top: 0; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #fff; }
+    .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; } .dots i:nth-child(4) { animation-delay: .45s; } .dots i:nth-child(5) { animation-delay: .6s; }
+    @keyframes dspin { from { transform: rotate(0deg); } to { transform: rotate(720deg); } }
+    .stickers { display: flex; gap: 2px; overflow-x: auto; }
+    .stickers button { background: none; border: 0; font-size: 26px; cursor: pointer; padding: 2px 4px; }
+    .story-chip { flex: 0 0 auto; width: 66px; text-align: center; font-size: 11px; cursor: pointer; }
+    .story-chip > div:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; }
+    .story-ring { display: inline-block; padding: 2px; border-radius: 50%; background: linear-gradient(135deg,#1877f2,#7048e8); }
+    .story-ring .avatar { border: 2px solid var(--bg); font-size: 22px; }
+    .sv { position: fixed; inset: 0; z-index: 55; background: #000; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+    .sv-bars { display: flex; gap: 4px; padding: 10px 12px; }
+    .sv-bars div { flex: 1; height: 3px; background: rgba(255,255,255,.3); border-radius: 2px; overflow: hidden; }
+    .sv-bars i { display: block; height: 100%; width: 0; background: #fff; }
+    .sv img.story-img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+    .conv { display: flex; gap: 12px; align-items: center; padding: 10px 8px; border-radius: 12px; cursor: pointer; }
+    .conv:active { background: var(--surface); }
+    .conv-last { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .conv-last.unread { color: var(--text); font-weight: 700; }
+    .mp { position: fixed; inset: 0; z-index: 50; background: var(--surface); overflow-y: auto; padding: env(safe-area-inset-top, 0px) 0 24px; }
+    .mp-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; }
+    .mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 16px; }
+    .mp-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 22px; cursor: pointer; text-align: left; }
+    .mp-tile span { font-size: 14px; font-weight: 600; }
+    .mp-tile.soon { opacity: .6; }
+    .mp-list { margin: 14px 16px 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--card); }
+    .mp-row { display: block; width: 100%; text-align: left; padding: 14px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; cursor: pointer; text-decoration: none; }
+    .pf-cover { height: 150px; position: relative; }
+    .pf-avatar { display: flex; justify-content: center; margin-top: -62px; position: relative; }
+    #avatarBox, .pf-avatar .avatar { width: 112px; height: 112px; font-size: 34px; border: 4px solid var(--card); box-shadow: 0 0 0 3px var(--accent); }
+    .pf-name { text-align: center; font-size: 24px; font-weight: 800; margin: 8px 0 2px; }
+    .pf-counts { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+    .pf-counts b { color: var(--text); }
+    .pf-bio { text-align: center; margin: 10px 16px 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .pf-info { text-align: center; margin: 8px 16px 0; font-size: 13px; color: var(--muted); }
+    .pf-actions { display: flex; gap: 8px; padding: 14px 12px; }
+    .pf-actions .btn { flex: 1; padding: 10px; }
+    #profileTab .card { position: relative; }
+    #profileTab .profile-head { flex-direction: column; align-items: center; text-align: center; margin-top: -62px; gap: 6px; }
+    #profileTab .profile-head > div:nth-child(2) { flex: none !important; }
+    #editToggle { position: absolute; top: 10px; right: 62px; }
+    #menuWrap { position: absolute !important; top: 10px; right: 10px; }
+    #countsRow { justify-content: center; }
+    #countsRow span + span::before { content: "· "; color: var(--muted); }
+    #profileBio, #profileInfo { text-align: center; }
+    #profileModal.full { display: block; padding: 0; background: var(--bg); overflow-y: auto; z-index: 56; }
+    #profileModal.full .card { border: 0 !important; border-radius: 0 !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+    .sheet { position: fixed; inset: 0; z-index: 58; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; }
+    .sheet-in { background: var(--card); width: 100%; border-radius: 18px 18px 0 0; max-height: 75vh; overflow-y: auto; padding: 8px 0 calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .sheet-in button { display: flex; gap: 14px; align-items: center; width: 100%; padding: 14px 18px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; cursor: pointer; text-align: left; }
+    #profileTab .profile-head { position: relative; z-index: 2; }
+    .cam { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--card); background: var(--surface); color: var(--text); font-size: 17px; cursor: pointer; display: grid; place-items: center; padding: 0; z-index: 3; }
+    #camAvatar { position: absolute; top: 78px; left: calc(50% + 24px); }
+    #camCover { position: absolute; right: 10px; bottom: 10px; }
+    .av-wrap { position: relative; display: inline-block; flex-shrink: 0; }
+    .online-dot { position: absolute; right: 1px; bottom: 1px; width: 14px; height: 14px; border-radius: 50%; background: #31a24c; border: 2px solid var(--bg); }
+    #editModal { z-index: 62; }
+    .topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: var(--card); }
+    header { position: static !important; border-bottom: 0 !important; }
+    .tabs { margin-top: 0 !important; position: static !important; border-top: 0 !important; border-bottom: 1px solid var(--border); padding-bottom: 0 !important; }
+    .tabs button { padding: 10px 0 !important; }
+    .iconbtn { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0 !important; border-radius: 50% !important; }
+    .scard { position: relative; flex: 0 0 auto; width: 108px; height: 176px; border-radius: 12px; overflow: hidden; background: var(--surface) center/cover no-repeat; cursor: pointer; border: 1px solid var(--border); }
+    .scard .story-ring { position: absolute; top: 8px; left: 8px; }
+    .scard .story-ring .avatar { width: 34px; height: 34px; font-size: 12px; }
+    .scard .sname { position: absolute; left: 0; right: 0; bottom: 0; padding: 24px 8px 8px; color: #fff; font-weight: 700; font-size: 13px; background: linear-gradient(transparent, rgba(0,0,0,.7)); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .scard .plus { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 24px; border: 3px solid var(--card); }
+    .fab { position: fixed; right: 18px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.45); z-index: 20; cursor: pointer; }
+    .lb { position: fixed; inset: 0; z-index: 70; background: #000; display: flex; flex-direction: column; color: #fff; }
+    .lb img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+    .lb-bar { display: flex; gap: 12px; align-items: center; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .post-img { cursor: zoom-in; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; font-size: 14px; color: var(--muted); }
+    .stat b { display: block; font-size: 28px; margin-top: 6px; color: var(--text); }
+    .act { display: inline-flex; align-items: center; gap: 6px; }
+    .iconbtn2 { padding: 6px 8px; border: 0 !important; background: transparent !important; }
+    .online-dot.inline { position: static; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 0; }
+    .avatar.xs { width: 24px; height: 24px; font-size: 9px; }
+    .mrow { display: flex; gap: 8px; align-items: flex-end; }
+    .mrow.mine { justify-content: flex-end; }
+    .mcol { display: flex; flex-direction: column; max-width: 78%; }
+    .mrow.mine .mcol { align-items: flex-end; }
+    .mcol .bubble { max-width: 100%; }
+    .tsep { text-align: center; color: var(--muted); font-size: 12px; margin: 8px 0; }
+    .mstat { display: flex; gap: 4px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .mstat .avatar { width: 16px; height: 16px; font-size: 7px; }
+    #threadView { position: fixed; inset: 0; z-index: 48; background: var(--bg); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+    #threadView.hidden { display: none !important; }
+    .th-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--card); }
+    #threadView .thread { flex: 1; height: auto; max-height: none; border: 0; border-radius: 0; background: var(--bg); padding: 12px; }
+    #threadView .msg-compose { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); margin: 0; background: var(--card); border-top: 1px solid var(--border); }
+    #threadView .msg-compose .field { border-radius: 22px; }
+    .mp-tile svg { width: 28px; height: 28px; color: var(--accent); }
+    .msg-img { max-width: 100%; max-height: 300px; border-radius: 12px; display: block; cursor: zoom-in; }
+    .bubble audio { max-width: 220px; height: 36px; }
+    .btn.rec { background: #e0245e; color: #fff; border-color: transparent; }
+    .tabs button { position: relative; }
+    .tabs .unread-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; text-align: center; background: #e0245e; color: #fff; }
+    .mention { color: var(--accent); cursor: pointer; }
+    #mentionBox { position: fixed; z-index: 75; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+    #mentionBox button { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+    .sv-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); color: #fff; }
+    .sv-react { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; }
+    .sv-react button { background: none; border: 0; padding: 2px; cursor: pointer; }
+    .sv-reply { display: flex; gap: 8px; align-items: center; }
+    .sv-reply .field { margin: 0; flex: 1; border-radius: 22px; }
+    #contactPage .mp, #msgSettings .mp { z-index: 52; }
+    .bigav .avatar { width: 120px; height: 120px; font-size: 36px; margin: 0 auto; }
+    .rbtn { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; background: none; border: 0; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; text-align: center; }
+    .rbtn i { width: 52px; height: 52px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; }
+    .sect { padding: 14px 16px 4px; font-weight: 700; }
+    #editToggle, #menuWrap { z-index: 6; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <linearGradient id="gy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe985"/><stop offset="1" stop-color="#f5a623"/></linearGradient>
+    <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa3ff"/><stop offset="1" stop-color="#0b5fe0"/></linearGradient>
+    <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b81"/><stop offset="1" stop-color="#e0173a"/></linearGradient>
+    <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa05a"/><stop offset="1" stop-color="#e0452a"/></linearGradient>
+  </defs></svg>
+  <div id="splash" class="splash">
+    <div class="brand" style="font-size:30px;">Blessbook</div>
+    <div class="splash-bar"><div class="splash-fill"></div></div>
+  </div>
+
+  <div class="app">
+    <div class="topbar"><header>
+      <div class="brand">blessbook</div>
+      <div class="actions">
+        <button id="themeBtn" class="btn" type="button">Sombre</button>
+        <button id="searchBtn" class="btn iconbtn hidden" type="button" aria-label="Rechercher"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <button id="menuOpenBtn" class="btn iconbtn hidden" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      </div>
+    </header>
+    <nav id="bottomTabs" class="tabs hidden">
+      <button id="tabFeed" class="active" type="button" aria-label="Accueil"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span id="feedTabBadge" class="unread-badge hidden">0</span></button>
+      <button id="tabMessages" type="button" aria-label="Messages"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span id="unreadTabBadge" class="unread-badge hidden">0</span></button>
+      <button id="tabGroups" type="button" aria-label="Groupes"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14c2.6 0 4.5 1.8 4.5 4.5"/></svg></button>
+      <button id="tabReels" type="button" aria-label="Reels"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 3l3 6M15 3l3 6"/><path d="M10 13l5 3-5 3z"/></svg><span id="reelsTabBadge" class="unread-badge hidden">0</span></button>
+      <button id="tabProfile" type="button" aria-label="Profil"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>
+      <button id="tabNotif" type="button" aria-label="Notifications"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.700 21a2 2 0 0 1-3.400 0"/></svg><span id="notifTabBadge" class="unread-badge hidden">0</span></button>
+    </nav></div>
+
+    <section id="authView" class="auth-box">
+      <h2 style="margin:0 0 8px;">Bienvenue</h2>
+      <p id="authHint" style="margin:0 0 12px;color:var(--muted);font-size:14px;"></p>
+      <div class="auth-tabs">
+        <button type="button" data-mode="login" class="active">Connexion</button>
+        <button type="button" data-mode="signup">Inscription</button>
+        <button type="button" data-mode="forgot">Mot de passe oublié</button>
+      </div>
+
+      <form id="formLogin" novalidate>
+        <input id="liEmail" class="field" type="email" autocomplete="email" placeholder="Email" />
+        <div class="pw"><input id="liPass" class="field" type="password" autocomplete="current-password" placeholder="Mot de passe" /><button class="eye" type="button" data-target="liPass" aria-label="Afficher le mot de passe"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 12S5.500 5 12 5s10.500 7 10.500 7-4 7-10.500 7S1.500 12 1.500 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        <button class="btn btn-primary" style="width:100%;" type="submit">Se connecter</button>
+      </form>
+
+      <form id="formSignup" class="hidden" novalidate>
+        <div id="stepInfo" style="font-size:13px;color:var(--muted);margin-bottom:6px;"></div>
+        <div class="progress" style="margin:0 0 12px;"><div id="stepFill" style="width:20%"></div></div>
+        <div class="step" data-step="1"><label style="display:block;margin-bottom:6px;font-weight:600;">Comment t'appelles-tu ?</label><input id="suName" class="field" autocomplete="nickname" maxlength="40" placeholder="Ton pseudo" /></div>
+        <div class="step hidden" data-step="2"><label style="display:block;margin-bottom:6px;font-weight:600;">Ta date de naissance</label><input id="suBirth" class="field" type="date" /><div class="muted" style="font-size:12px;color:var(--muted);">Blessbook est réservé aux 15 ans et plus.</div></div>
+        <div class="step hidden" data-step="3"><label style="display:block;margin-bottom:6px;font-weight:600;">Ton adresse email</label><input id="suEmail" class="field" type="email" autocomplete="email" placeholder="Email" /></div>
+        <div class="step hidden" data-step="4"><label style="display:block;margin-bottom:6px;font-weight:600;">Choisis un mot de passe</label><div class="pw"><input id="suPass" class="field" type="password" autocomplete="new-password" placeholder="8 caractères minimum" /><button class="eye" type="button" data-target="suPass" aria-label="Afficher le mot de passe"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 12S5.500 5 12 5s10.500 7 10.500 7-4 7-10.500 7S1.500 12 1.500 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+        <div class="step hidden" data-step="5"><label style="display:block;margin-bottom:6px;font-weight:600;">Code de confirmation</label><div style="font-size:13px;color:var(--muted);margin-bottom:8px;">Un code à 6 chiffres a été envoyé à <b id="suSent"></b>.</div><input id="suCode" class="field" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" style="letter-spacing:6px;text-align:center;font-size:20px;" /><button id="suResend" class="btn btn-small" type="button">Renvoyer le code</button></div>
+        <div class="post-bar"><button id="suBack" class="btn hidden" type="button">Retour</button><button id="suNext" class="btn btn-primary" style="flex:1;" type="submit">Suivant</button></div>
+      </form>
+
+      <form id="formForgot" class="hidden" novalidate>
+        <input id="fpEmail" class="field" type="email" autocomplete="email" placeholder="Email du compte" />
+        <button class="btn btn-primary" style="width:100%;" type="submit">Envoyer le lien</button>
+      </form>
+      <p id="authMsg" class="msg" role="status"></p>
+      <p style="text-align:center;font-size:12px;margin:12px 0 0;"><a href="./confidentialite.html" style="color:var(--muted);">Politique de confidentialité</a></p>
+    </section>
+
+    <section id="resetView" class="auth-box hidden">
+      <h2 style="margin:0 0 8px;">Nouveau mot de passe</h2>
+      <form id="formReset" novalidate>
+        <div class="pw"><input id="rsPass" class="field" type="password" autocomplete="new-password" placeholder="Nouveau mot de passe (8 caractères min.)" /><button class="eye" type="button" data-target="rsPass" aria-label="Afficher le mot de passe"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 12S5.500 5 12 5s10.500 7 10.500 7-4 7-10.500 7S1.500 12 1.500 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        <button class="btn btn-primary" style="width:100%;" type="submit">Enregistrer</button>
+      </form>
+      <p id="resetMsg" class="msg" role="status"></p>
+    </section>
+
+    <main id="mainView" class="hidden">
+      <div id="feedTab">
+        <div id="storyBar" class="peer-list" style="padding:12px 16px 0;margin:0;"></div>
+        <input id="storyFile" type="file" accept="image/*" class="hidden" />
+        <div class="card">
+          <div style="display:flex;gap:10px;align-items:flex-start;"><span id="composerAvatar"></span><textarea id="postText" data-mention class="field" style="flex:1;border-radius:20px;" rows="2" maxlength="2000" placeholder="Publier un statut"></textarea></div>
+          <input id="postPhoto" type="file" accept="image/*" class="hidden" />
+          <img id="photoPreview" class="preview-img hidden" alt="Aperçu de la photo" />
+          <div id="uploadBar" class="progress hidden"><div id="uploadFill"></div></div>
+          <div class="post-bar">
+            <button id="photoBtn" class="btn" type="button" style="display:inline-flex;gap:6px;align-items:center;"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg> Photo</button>
+            <button id="publishBtn" class="btn btn-primary" type="button">Publier</button>
+            <button id="clearPhotoBtn" class="btn hidden" type="button">Retirer la photo</button>
+            <button id="sortBtn" class="btn" type="button" style="margin-left:auto;"></button>
+            <button id="refreshBtn" class="btn" type="button">↻ Actualiser</button>
+          </div>
+        </div>
+        <div id="feedList"></div>
+      </div>
+
+      <div id="messagesTab" class="hidden">
+        <div id="convView">
+          <div style="padding:14px 16px 0;display:flex;justify-content:space-between;align-items:center;"><b style="font-size:22px;">Discussions</b><button id="msgSettingsBtn" class="btn iconbtn" type="button" aria-label="Paramètres de messagerie"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg></button></div>
+          <div id="msgStories" class="peer-list" style="padding:12px 16px 0;margin:0;"></div>
+          <div id="convList" style="padding:0 8px;"></div>
+          <div style="padding:8px 16px 0;font-size:13px;color:var(--muted);">Nouvelle discussion</div>
+          <div id="peerList" class="peer-list" style="padding:6px 16px 12px;"></div>
+        </div>
+        <div id="threadView" class="hidden">
+          <div class="th-head">
+            <button id="threadBack" class="btn iconbtn" type="button" aria-label="Retour">←</button>
+            <span id="thAvatar"></span>
+            <div style="flex:1;min-width:0;"><b id="msgPeerLabel" style="display:block;"></b><small id="thStatus" style="color:var(--muted);"></small></div>
+            <button class="btn iconbtn" type="button" data-soon aria-label="Appel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></button>
+            <button class="btn iconbtn" type="button" data-soon aria-label="Appel vidéo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg></button>
+            <button id="threadGear" class="btn iconbtn" type="button" aria-label="Infos du contact"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.1a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.1a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.1a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.1a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg></button>
+          </div>
+          <div id="threadBox" class="thread"></div>
+          <div class="msg-compose">
+            <input id="msgFile" type="file" accept="image/*" class="hidden" />
+            <button id="msgImgBtn" class="btn iconbtn" type="button" aria-label="Envoyer une photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg></button>
+            <button id="micBtn" class="btn iconbtn" type="button" aria-label="Message vocal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+            <button id="micCancel" class="btn iconbtn hidden" type="button" aria-label="Annuler">✕</button>
+            <input id="msgInput" class="field" maxlength="2000" placeholder="Message" />
+            <button id="sendMsgBtn" class="btn btn-primary iconbtn" type="button" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="reelsTab" class="hidden">
+        <div style="padding:14px 16px 6px;"><b style="font-size:22px;">Reels</b></div>
+        <div class="empty" style="padding:48px 24px;color:var(--accent);"><svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 3l3 6M15 3l3 6"/><path d="M10 13l5 3-5 3z"/></svg><p style="color:var(--muted);">Les Reels arrivent bientôt.</p></div>
+      </div>
+
+      <div id="notifTab" class="hidden">
+        <div style="padding:14px 16px 6px;"><b style="font-size:22px;">Notifications</b></div>
+        <div id="notifList" style="padding:0 8px;"></div>
+      </div>
+
+      <div id="groupsTab" class="hidden">
+        <div id="groupList">
+          <div class="card">
+            <div class="post-meta" style="margin-bottom:8px;"><strong>Groupes</strong><button id="newGroupBtn" class="btn btn-small btn-primary" type="button">＋ Créer</button></div>
+            <div id="newGroupForm" class="hidden">
+              <input id="gName" class="field" maxlength="40" placeholder="Nom du groupe (3 caractères min.)" />
+              <textarea id="gDesc" class="field" rows="2" maxlength="300" placeholder="Description (facultatif)"></textarea>
+              <button id="gCreate" class="btn btn-primary btn-small" type="button">Créer le groupe</button>
+            </div>
+            <div id="groupItems"></div>
+          </div>
+        </div>
+        <div id="groupView" class="hidden">
+          <div class="card">
+            <button id="groupBack" class="btn btn-small" type="button">← Groupes</button>
+            <h3 id="gvName" style="margin:10px 0 4px;"></h3>
+            <div id="gvDesc" style="font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+            <div id="gvMeta" class="post-meta" style="justify-content:flex-start;margin-top:6px;"></div>
+            <div class="post-bar"><button id="gvJoin" class="btn btn-primary btn-small" type="button"></button><button id="gvDel" class="btn btn-small btn-danger hidden" type="button">Supprimer le groupe</button></div>
+          </div>
+          <div id="gvCompose" class="card hidden">
+            <textarea id="gvText" class="field" rows="2" maxlength="2000" placeholder="Écrire dans le groupe..."></textarea>
+            <button id="gvPost" class="btn btn-primary btn-small" type="button">Publier</button>
+          </div>
+          <div id="gvPosts"></div>
+        </div>
+      </div>
+
+      <div id="profileTab" class="hidden">
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div id="coverBox" class="cover pf-cover"><button id="camCover" class="cam" type="button" aria-label="Changer la couverture"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+              <button id="editToggle" class="btn btn-small" type="button" aria-label="Modifier le profil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></button>
+              <div id="menuWrap" style="position:relative;">
+                <button id="menuBtn" class="btn btn-small" type="button" aria-label="Menu">⋮</button>
+                <div id="menuPop" class="menu hidden">
+                  <button id="boostBtn" class="btn btn-small" type="button"></button>
+                  <button id="soundBtn" class="btn btn-small" type="button">Sons : ON</button>
+                  <button id="savedBtn" class="btn btn-small" type="button">Enregistrés</button>
+                  <button id="notifBtn" class="btn btn-small" type="button">Notifs : OFF</button>
+                  <button id="dashBtn" class="btn btn-small hidden" type="button">Tableau de bord</button>
+                  <button id="logoutBtn" class="btn btn-small btn-danger" type="button">Déconnexion</button>
+                </div>
+              </div>
+          <div style="padding:14px;">
+            <div class="profile-head">
+              <div id="avatarBox" class="avatar">BB</div>
+              <button id="camAvatar" class="cam" type="button" aria-label="Changer la photo de profil"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+              <div style="flex:1;min-width:0;"><h3 id="profileName" style="margin:0 0 2px;"></h3><div id="profileStats" style="color:var(--muted);font-size:13px;"></div></div>
+            </div>
+            <div id="profileBio" style="font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;"></div>
+            <div id="profileInfo" style="font-size:13px;color:var(--muted);margin-top:4px;"></div>
+            <div id="countsRow" class="counts"></div>
+            <div id="editBox" class="hidden">
+              <input id="nameInput" class="field" maxlength="40" placeholder="Pseudo" />
+              <textarea id="bioInput" class="field" rows="2" maxlength="300" placeholder="Ta bio..."></textarea>
+              <input id="infoCity" class="field" maxlength="80" placeholder="Ville" />
+              <input id="infoJob" class="field" maxlength="80" placeholder="Profession" />
+              <input id="infoSchool" class="field" maxlength="80" placeholder="École ou université" />
+              <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:4px;">Photo de profil</label>
+              <input id="avatarFile" type="file" accept="image/*" class="field" />
+              <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:4px;">Photo de couverture</label>
+              <input id="coverFile" type="file" accept="image/*" class="field" />
+              <input id="avatarInput" class="field" type="url" placeholder="ou URL d'une image de profil (optionnel)" />
+              <button id="saveProfileBtn" class="btn btn-primary" type="button">Enregistrer</button>
+            </div>
+            <p style="text-align:center;font-size:12px;margin:12px 0 0;"><a href="./confidentialite.html" style="color:var(--muted);">Politique de confidentialité</a></p>
+          </div>
+        </div>
+        <div id="myPosts" style="padding-bottom:16px;"></div>
+      </div>
+    </main>
+
+    </div>
+
+  <div id="cfgModal" class="modal hidden">
+    <form id="cfgForm" class="card">
+      <h3 style="margin:0 0 10px;">Configuration Supabase</h3>
+      <input id="cfgUrl" class="field" type="url" placeholder="https://xxxx.supabase.co" />
+      <input id="cfgKey" class="field" placeholder="Clé anon (publique)" />
+      <div class="post-bar">
+        <button class="btn btn-primary" type="submit">Enregistrer</button>
+        <button id="cfgCancel" class="btn" type="button">Annuler</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="profileModal" class="modal hidden">
+    <div class="card" style="max-height:85vh;overflow-y:auto;"><div id="pmBody"></div></div>
+  </div>
+
+  <div id="loader" class="loader hidden"><div class="dots"><i></i><i></i><i></i><i></i><i></i></div><span id="loaderTxt">Patientez…</span></div>
+
+  <div id="menuPage" class="hidden"><div class="mp">
+    <div class="mp-head"><b style="font-size:22px;">Menu</b><button id="menuClose" class="btn" type="button">✕</button></div>
+    <div class="mp-grid">
+      <button class="mp-tile" data-go="friends" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14c2.6 0 4.5 1.8 4.5 4.5"/></svg><span>Amis</span></button>
+      <button class="mp-tile" data-go="groups" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="3"/><circle cx="5" cy="10" r="2.2"/><circle cx="19" cy="10" r="2.2"/><path d="M6 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M1.5 18c0-2.2 1.4-3.5 3.5-3.5M22.5 18c0-2.2-1.4-3.5-3.5-3.5"/></svg><span>Groupes</span></button>
+      <button class="mp-tile" data-go="saved" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Enregistrements</span></button>
+      <button class="mp-tile" data-go="invite" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Inviter des amis</span></button>
+      <button class="mp-tile soon" data-go="soon" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.500"/><circle cx="18" cy="20" r="1.500"/><path d="M3 4h3l2.500 11h10l2-8H7"/></svg><span>Marketplace</span></button>
+      <button class="mp-tile soon" data-go="soon" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Souvenirs</span></button>
+      <button class="mp-tile soon" data-go="soon" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="1"/><path d="M12 9v12M3 13h18M12 9c-3 0-4-4-1.500-4S12 9 12 9zm0 0c3 0 4-4 1.500-4S12 9 12 9z"/></svg><span>Anniversaires</span></button>
+      <button class="mp-tile soon" data-go="soon" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Événements</span></button>
+      <button class="mp-tile soon" data-go="soon" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l8 4V6L7 10z"/><path d="M18 9a4 4 0 0 1 0 6"/></svg><span>Espace publicitaire</span></button>
+      <button class="mp-tile" data-go="feed" type="button"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>Fil</span></button>
+    </div>
+    <div class="mp-list">
+      <button class="mp-row" data-go="report" type="button">Signaler un problème</button>
+      <button class="mp-row" data-go="soon" type="button">Blocage d'un profil (bientôt)</button>
+      <a class="mp-row" href="./confidentialite.html">Politique de confidentialité</a>
+      <button id="cfgBtn" class="mp-row" type="button">Connexion Supabase</button>
+      <button class="mp-row" data-go="logout" type="button" style="color:var(--danger);">Se déconnecter</button>
+    </div>
+    <div class="post-meta" style="justify-content:center;margin-top:16px;">Version du 27 décembre 2026 · messages avec photos et vocaux</div>
+  </div></div>
+
+  <button id="fabNew" class="fab hidden" type="button" aria-label="Nouvelle discussion"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <div id="searchPage" class="hidden"><div class="mp">
+    <div class="mp-head"><input id="searchInput" class="field" style="margin:0 8px 0 0;" placeholder="Rechercher un membre" /><button id="searchClose" class="btn" type="button">Fermer</button></div>
+    <div id="searchResults" style="padding:0 8px;"></div>
+  </div></div>
+  <div id="dashPage" class="hidden"><div class="mp">
+    <div class="mp-head"><b style="font-size:22px;">Tableau de bord</b><button id="dashClose" class="btn" type="button">✕</button></div>
+    <div id="dashBody"></div>
+  </div></div>
+  <div id="lightbox" class="hidden"></div>
+  <div id="msgSettings" class="hidden"><div class="mp">
+    <div class="mp-head"><b style="font-size:20px;">Paramètres de messagerie</b><button id="msgSetClose" class="btn" type="button">✕</button></div>
+    <div id="msgSetList" class="mp-list" style="margin-top:0;"></div>
+  </div></div>
+  <div id="contactPage" class="hidden"><div class="mp">
+    <div class="mp-head"><button id="contactClose" class="btn" type="button">←</button><span></span></div>
+    <div id="contactBody"></div>
+  </div></div>
+  <div id="mentionBox" class="hidden"></div>
+  <input id="cmtFile" type="file" accept="image/*" class="hidden" />
+  <div id="postPage" class="hidden"><div class="mp">
+    <div class="mp-head"><b style="font-size:22px;">Publication</b><button id="postClose" class="btn" type="button">✕</button></div>
+    <div id="postBody"></div>
+  </div></div>
+  <div id="filPage" class="hidden"><div class="mp">
+    <div class="mp-head"><b style="font-size:22px;">Fil</b><span style="display:flex;gap:8px;"><button id="filRefresh" class="btn" type="button">↻</button><button id="filClose" class="btn" type="button">✕</button></span></div>
+    <div id="filList"></div>
+  </div></div>
+
+  <div id="editModal" class="modal hidden"><div class="card">
+    <h3 style="margin:0 0 8px;">Modifier la publication</h3>
+    <textarea id="editText" data-mention class="field" rows="5" maxlength="2000"></textarea>
+    <div class="post-bar"><button id="editSave" class="btn btn-primary" type="button">Enregistrer</button><button id="editCancel" class="btn" type="button">Annuler</button></div>
+  </div></div>
+
+  <div id="storyView" class="hidden"></div>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+    // Renseigne ces deux valeurs avant de déployer : les membres n'auront rien à configurer.
+    // La clé "anon" est publique par conception ; la sécurité repose sur les règles RLS (schema.sql).
+    const DEFAULT_CFG = { url: "https://rmlfkspqwfzltonogbsw.supabase.co", key: "sb_publishable_62MJuRf2pUMsJ2fMVE99qA_iyx3Mt0D" };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const safeUrl = (u) => { try { const x = new URL(String(u || "").trim()); return (x.protocol === "https:" || x.protocol === "http:") ? x.href : ""; } catch { return ""; } };
+    const initials = (n) => esc((n || "?").trim().slice(0, 2).toUpperCase() || "?");
+    const fmtDate = (d) => new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    const lsGet = (k, d = null) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
+    const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+    const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(16).slice(2));
+    let toastTimer;
+    const toast = (msg) => { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600); };
+    const avatarHtml = (name, url, cls = "") => {
+      const u = safeUrl(url);
+      return u ? `<img class="avatar ${cls}" src="${esc(u)}" alt="" referrerpolicy="no-referrer" />` : `<div class="avatar ${cls}">${initials(name)}</div>`;
+    };
+
+    let config = (() => { try { const c = JSON.parse(lsGet("bb_sb", "null")); if (c && c.url && c.key) return c; } catch {} return { ...DEFAULT_CFG }; })();
+    let notifEnabled = lsGet("bb_notif") === "1";
+    let sb = null, authSub = null, me = null, profile = { display_name: "", bio: "", avatar_url: "" };
+    let posts = [], likedIds = new Map(), draftFile = null, recovering = false, currentTab = "feed";
+    const timeAgo = (d) => { const m = Math.floor((Date.now() - new Date(d)) / 60000); return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m / 60)} h` : m < 10080 ? `il y a ${Math.floor(m / 1440)} j` : fmtDate(d); };
+    const infoLine = (p) => [p.city && p.city, p.job && p.job, p.school && p.school].filter(Boolean);
+    const timeShort = (d) => { const x = new Date(d); return x.toDateString() === new Date().toDateString() ? x.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : x.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }); };
+    const CAMI = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg>';
+    const FLAME = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:-2px"><path fill="#ff7a18" d="M12 22c4 0 7-2.800 7-7 0-3-1.500-5-3-7 0 2-1 3-2.500 3C14 8 13 4 10 2c0 4-5 6-5 11 0 5 3 9 7 9z"/></svg>';
+    const REACTIONS = { like: 1, love: 1, care: 1, haha: 1, wow: 1, sad: 1, angry: 1 };
+    const FACE = '<circle cx="16" cy="16" r="15" fill="url(#gy)"/>', EYE = (x) => `<circle cx="${x}" cy="13.5" r="2" fill="#3a2600"/>`, LINE = 'stroke="#5b3a00" stroke-width="1.8" fill="none" stroke-linecap="round"';
+    const RXSVG = {
+      like: '<circle cx="16" cy="16" r="15" fill="url(#gb)"/><path d="M9 15h3.5v8H9zM14 15l3.5-7c1.6 0 2.5 1.3 2 2.8L19 14h4.2c1.2 0 2 1.1 1.7 2.2l-1.5 5.6c-.3 1-1.2 1.7-2.2 1.7H14z" fill="#fff"/>',
+      love: '<circle cx="16" cy="16" r="15" fill="url(#gr)"/><path d="M16 24s-7-4.4-7-9.4C9 12 10.8 10.5 12.8 10.5c1.2 0 2.5.6 3.2 1.8.7-1.2 2-1.8 3.2-1.8 2 0 3.8 1.5 3.8 4.1 0 5-7 9.4-7 9.4z" fill="#fff"/>',
+      care: FACE + `<path d="M8.5 13.5q2.2-2.8 4.4 0M19.1 13.5q2.2-2.8 4.4 0M11 19q5 4.5 10 0" ${LINE}/><path d="M24 29s-4.2-2.6-4.2-5.5c0-1.6 1-2.5 2.3-2.5.8 0 1.4.4 1.9 1 .5-.6 1.1-1 1.9-1 1.3 0 2.3.9 2.3 2.5C28.2 26.4 24 29 24 29z" fill="#f0284a"/>`,
+      haha: FACE + `<path d="M8.5 13q2.5-3 5 0M18.5 13q2.5-3 5 0" ${LINE}/><path d="M8 17h16c0 5-3.5 8-8 8s-8-3-8-8z" fill="#5b1a00"/><path d="M12 23c1-2 7-2 8 0-1.5 1.5-6.5 1.5-8 0z" fill="#ff6b6b"/>`,
+      wow: FACE + `${EYE(11.5)}${EYE(20.5)}<path d="M8.5 8.5q3-2 6 0M17.5 8.5q3-2 6 0" stroke="#7a5200" stroke-width="1.5" fill="none" stroke-linecap="round"/><ellipse cx="16" cy="22" rx="3" ry="4" fill="#3a1500"/>`,
+      sad: FACE + `${EYE(11.5)}${EYE(20.5)}<path d="M8.5 9.5q3 1.5 6 0M17.5 9.5q3-1.500 6 0" stroke="#7a5200" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M10.5 24q5.500-5 11 0" ${LINE}/><path d="M23 16q2 3 0 4.500-2-1.500 0-4.500z" fill="#4aa8ff"/>`,
+      angry: '<circle cx="16" cy="16" r="15" fill="url(#ga)"/><path d="M8 10l6 2.500M24 10l-6 2.500" stroke="#4a1500" stroke-width="2" stroke-linecap="round"/><circle cx="11.5" cy="15.5" r="1.800" fill="#2a0a00"/><circle cx="20.500" cy="15.500" r="1.800" fill="#2a0a00"/><path d="M10.500 24q5.500-5 11 0" stroke="#4a1500" stroke-width="1.800" fill="none" stroke-linecap="round"/>'
+    };
+    const rx = (k, sz = 20) => `<svg viewBox="0 0 32 32" width="${sz}" height="${sz}" role="img" aria-label="${k}">${RXSVG[k] || RXSVG.like}</svg>`;
+    const ic = (d, sz = 20) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+    const IC = {
+      dots: ic('<circle cx="5" cy="12" r="1.600" fill="currentColor"/><circle cx="12" cy="12" r="1.600" fill="currentColor"/><circle cx="19" cy="12" r="1.600" fill="currentColor"/>', 22),
+      thumb: ic('<path d="M7 11v9H4v-9zM7 11l4-8c1.700 0 2.700 1.400 2.300 3L12.800 9H19c1.200 0 2 1.100 1.700 2.200l-1.600 7c-.2 1-1 1.800-2.100 1.800H7"/>'),
+      comment: ic('<path d="M21 12a8 8 0 0 1-11.600 7.100L4 20l1-4.600A8 8 0 1 1 21 12z"/>'),
+      share: ic('<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/>'),
+      sent: ic('<circle cx="12" cy="12" r="9"/><path d="M8 12.500l3 3 5-6"/>', 14),
+      delivered: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--accent)"/><path d="M7.500 12.200l3 3 6-6.400" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    };
+    let isOwner = false, boostMode = lsGet("bb_boost") === "1", suppressClick = false, pressTimer = null;
+    let peers = [], activePeerId = null, thread = [], unreadBySender = new Map(), msgChannel = null;
+
+    setTimeout(() => $("splash").classList.add("hide"), 1200);
+
+    /* ---------- Thème ---------- */
+    const applyTheme = (t) => { document.documentElement.dataset.theme = t; lsSet("bb_theme", t); $("themeBtn").textContent = t === "dark" ? "Clair" : "Sombre"; };
+    applyTheme(lsGet("bb_theme", "light"));
+    $("themeBtn").onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+    /* ---------- Notifications ---------- */
+    const syncNotifButton = () => {
+      const ok = "Notification" in window && Notification.permission === "granted";
+      $("notifBtn").textContent = !("Notification" in window) ? "Notifs : N/A" : (notifEnabled && ok ? "Notifs : ON" : "Notifs : OFF");
+    };
+    $("notifBtn").onclick = async () => {
+      if (!("Notification" in window)) return toast("Notifications non supportées");
+      if (notifEnabled && Notification.permission === "granted") { notifEnabled = false; lsSet("bb_notif", "0"); syncNotifButton(); return toast("Notifications désactivées"); }
+      const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      notifEnabled = perm === "granted"; lsSet("bb_notif", notifEnabled ? "1" : "0"); syncNotifButton();
+      toast(notifEnabled ? "Notifications activées" : "Permission refusée");
+    };
+    const showBrowserNotification = (senderId, body) => {
+      if (!msgNotif || mutedPeers.has(senderId)) return;
+      if (!notifEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+      const peer = peers.find((p) => p.id === senderId);
+      const title = peer?.display_name ? `Blessbook • ${peer.display_name}` : "Blessbook • Nouveau message";
+      const opts = { body: (body || "").slice(0, 120), tag: `bb-msg-${senderId}`, icon: "./icon-192.png" };
+      const fallback = () => { try { new Notification(title, opts); } catch {} };
+      if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then((r) => r.showNotification(title, opts)).catch(fallback);
+      else fallback();
+    };
+
+    /* ---------- Configuration Supabase (formulaire intégré) ---------- */
+    $("cfgBtn").onclick = () => { $("cfgUrl").value = config.url || ""; $("cfgKey").value = config.key || ""; $("cfgModal").classList.remove("hidden"); };
+    $("cfgCancel").onclick = () => $("cfgModal").classList.add("hidden");
+    $("cfgForm").onsubmit = (e) => {
+      e.preventDefault();
+      config = { url: $("cfgUrl").value.trim(), key: $("cfgKey").value.trim() };
+      lsSet("bb_sb", JSON.stringify(config));
+      $("cfgModal").classList.add("hidden");
+      initSupabase(); toast(sb ? "Supabase prêt" : "Clés effacées");
+    };
+
+    /* ---------- Authentification ---------- */
+    const setAuthMsg = (t, ok = false) => { $("authMsg").textContent = t; $("authMsg").className = ok ? "msg ok" : "msg"; };
+    document.querySelectorAll(".auth-tabs button").forEach((b) => b.onclick = () => {
+      document.querySelectorAll(".auth-tabs button").forEach((x) => x.classList.toggle("active", x === b));
+      $("formLogin").classList.toggle("hidden", b.dataset.mode !== "login");
+      $("formSignup").classList.toggle("hidden", b.dataset.mode !== "signup");
+      $("formForgot").classList.toggle("hidden", b.dataset.mode !== "forgot");
+      setAuthMsg("");
+    });
+    document.addEventListener("click", (e) => {
+      const eye = e.target.closest(".eye"); if (!eye) return;
+      const inp = $(eye.dataset.target); const show = inp.type === "password";
+      inp.type = show ? "text" : "password"; eye.innerHTML = show ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.600 5.100A10 10 0 0 1 12 5c6.500 0 10.500 7 10.500 7a17 17 0 0 1-3.100 3.800M6.600 6.600A17 17 0 0 0 1.500 12S5.500 19 12 19a10 10 0 0 0 4.400-1"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 12S5.500 5 12 5s10.500 7 10.500 7-4 7-10.500 7S1.500 12 1.500 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    });
+    const busy = (form, on) => form.querySelectorAll("button[type=submit]").forEach((b) => b.disabled = on);
+    function showLoader(on, txt = "Patientez…") { $("loaderTxt").textContent = txt; $("loader").classList.toggle("hidden", !on); }
+    const redirectUrl = () => location.origin + location.pathname;
+
+    $("formLogin").onsubmit = async (e) => {
+      e.preventDefault(); if (!sb) return setAuthMsg("Configure la connexion Supabase (menu).");
+      const email = $("liEmail").value.trim().toLowerCase(), password = $("liPass").value;
+      if (!email || !password) return setAuthMsg("Email et mot de passe requis.");
+      busy(e.target, true); setAuthMsg("Connexion en cours…", true);
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      busy(e.target, false);
+      if (error) return setAuthMsg(error.message);
+      $("liPass").value = ""; // la suite est gérée par onAuthStateChange
+    };
+    const ageOf = (d) => { const b = new Date(d), n = new Date(); let a = n.getFullYear() - b.getFullYear(); const m = n.getMonth() - b.getMonth(); if (m < 0 || (m === 0 && n.getDate() < b.getDate())) a--; return a; };
+    let suStep = 1;
+    function showStep(n) {
+      suStep = n;
+      document.querySelectorAll("#formSignup .step").forEach((d) => d.classList.toggle("hidden", +d.dataset.step !== n));
+      $("stepInfo").textContent = `Étape ${n} sur 5`; $("stepFill").style.width = n * 20 + "%";
+      $("suBack").classList.toggle("hidden", n === 1 || n === 5);
+      $("suNext").textContent = n === 4 ? "Créer mon compte" : n === 5 ? "Confirmer" : "Suivant";
+      setAuthMsg("");
+    }
+    showStep(1);
+    $("suBack").onclick = () => showStep(suStep - 1);
+    $("suResend").onclick = async () => { const { error } = await sb.auth.resend({ type: "signup", email: $("suEmail").value.trim().toLowerCase() }); toast(error ? error.message : "Code renvoyé"); };
+    $("formSignup").onsubmit = async (e) => {
+      e.preventDefault(); if (!sb) return setAuthMsg("Configure la connexion Supabase (menu).");
+      const name = $("suName").value.trim(), birth = $("suBirth").value, email = $("suEmail").value.trim().toLowerCase(), password = $("suPass").value;
+      if (suStep === 1) { if (!name) return setAuthMsg("Entre ton pseudo."); return showStep(2); }
+      if (suStep === 2) { if (!birth || isNaN(new Date(birth)) || ageOf(birth) < 15) return setAuthMsg("Blessbook est réservé aux personnes de 15 ans et plus."); return showStep(3); }
+      if (suStep === 3) { if (!/^\S+@\S+\.\S+$/.test(email)) return setAuthMsg("Email invalide."); return showStep(4); }
+      if (suStep === 4) {
+        if (password.length < 8) return setAuthMsg("8 caractères minimum.");
+        busy(e.target, true); setAuthMsg("Création du compte…", true); showLoader(true);
+        const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name, birth_date: birth }, emailRedirectTo: redirectUrl() } });
+        busy(e.target, false); showLoader(false);
+        if (error) return setAuthMsg(/database error/i.test(error.message) ? "Inscription impossible : vérifie ta date de naissance (15 ans minimum)." : error.message);
+        if (data.session) return;
+        $("suSent").textContent = email; return showStep(5);
+      }
+      const code = $("suCode").value.trim();
+      if (!/^\d{6}$/.test(code)) return setAuthMsg("Entre les 6 chiffres du code.");
+      busy(e.target, true); showLoader(true);
+      const { error } = await sb.auth.verifyOtp({ email, token: code, type: "signup" });
+      busy(e.target, false); showLoader(false);
+      if (error) return setAuthMsg("Code incorrect ou expiré.");
+    };
+    $("formForgot").onsubmit = async (e) => {
+      e.preventDefault(); if (!sb) return setAuthMsg("Configure la connexion Supabase (menu).");
+      const email = $("fpEmail").value.trim().toLowerCase();
+      if (!email.includes("@")) return setAuthMsg("Email invalide.");
+      busy(e.target, true);
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
+      busy(e.target, false);
+      setAuthMsg(error ? error.message : "Si ce compte existe, un lien vient d'être envoyé.", !error);
+    };
+    $("formReset").onsubmit = async (e) => {
+      e.preventDefault();
+      const password = $("rsPass").value;
+      if (password.length < 8) { $("resetMsg").textContent = "8 caractères minimum."; return; }
+      busy(e.target, true);
+      const { error } = await sb.auth.updateUser({ password });
+      busy(e.target, false);
+      if (error) { $("resetMsg").textContent = error.message; return; }
+      recovering = false; $("rsPass").value = ""; $("resetMsg").textContent = ""; toast("Mot de passe modifié"); syncUI();
+    };
+    $("logoutBtn").onclick = async () => { if (sb) await sb.auth.signOut(); };
+
+    /* ---------- Session ---------- */
+    function initSupabase() {
+      if (authSub) { authSub.unsubscribe(); authSub = null; }
+      teardownRealtime();
+      me = null; posts = []; peers = []; thread = []; activePeerId = null; unreadBySender = new Map();
+      sb = (config.url && config.key && window.supabase) ? window.supabase.createClient(config.url, config.key) : null;
+      $("authHint").textContent = sb ? "Connecte-toi ou crée un compte pour accéder au fil." : (window.supabase ? "Configure la connexion Supabase pour activer l'application." : "Impossible de charger Supabase. Vérifie ta connexion.");
+      syncUI();
+      if (!sb) return;
+      const { data } = sb.auth.onAuthStateChange((event, session) => {
+        // Pas d'appel Supabase directement dans ce callback (risque de blocage) : on le diffère.
+        setTimeout(() => {
+          if (event === "PASSWORD_RECOVERY") recovering = true;
+          handleSession(session?.user || null, event);
+        }, 0);
+      });
+      authSub = data.subscription;
+    }
+
+    async function handleSession(user, event) {
+      if (!user) { isOwner = false; teardownRealtime(); me = null; posts = []; peers = []; thread = []; activePeerId = null; unreadBySender = new Map(); recovering = false; return syncUI(); }
+      if (me && me.id === user.id && event !== "PASSWORD_RECOVERY") { me = user; return; }
+      me = user; showLoader(true);
+      try {
+        await loadProfile();
+        { const { data: ow } = await sb.from("app_owners").select("user_id").eq("user_id", me.id).maybeSingle(); isOwner = !!ow; }
+        await Promise.all([loadFeed(), loadPeers(), loadStories()]);
+        if (!lsGet("bb_feed_seen")) lsSet("bb_feed_seen", String(Date.now()));
+        await refreshUnread(); await loadConvs(); await loadNotifs(); renderFeedBadge();
+        setupRealtime();
+        if (event === "SIGNED_IN") toast("Connecté");
+        if (/^#profil-/.test(location.hash)) openProfile(location.hash.slice(8));
+      } catch (err) { toast(err.message || "Erreur de chargement"); }
+      showLoader(false);
+      syncUI();
+    }
+
+    async function loadProfile() {
+      const { data } = await sb.from("profiles").select("display_name,bio,avatar_url,cover_url,city,job,school").eq("id", me.id).maybeSingle();
+      if (data) { profile = data; return; }
+      const name = me.user_metadata?.display_name || (me.email || "membre").split("@")[0];
+      await sb.from("profiles").upsert({ id: me.id, display_name: name, bio: "", avatar_url: "" });
+      profile = { display_name: name, bio: "", avatar_url: "" };
+    }
+
+    function syncUI() {
+      const logged = Boolean(me);
+      $("authView").classList.toggle("hidden", logged || recovering);
+      $("resetView").classList.toggle("hidden", !recovering);
+      const showApp = logged && !recovering;
+      $("mainView").classList.toggle("hidden", !showApp);
+      $("bottomTabs").classList.toggle("hidden", !showApp); $("menuOpenBtn").classList.toggle("hidden", !showApp); $("searchBtn").classList.toggle("hidden", !showApp);
+      if (!showApp) return;
+      $("profileName").textContent = profile.display_name || me.email;
+      $("nameInput").value = profile.display_name || "";
+      $("avatarInput").value = profile.avatar_url || "";
+      $("bioInput").value = profile.bio || ""; $("infoCity").value = profile.city || ""; $("infoJob").value = profile.job || ""; $("infoSchool").value = profile.school || "";
+      $("avatarBox").outerHTML = avatarHtml(profile.display_name || me.email, profile.avatar_url).replace("<div", '<div id="avatarBox"').replace("<img", '<img id="avatarBox"');
+      $("composerAvatar").innerHTML = avatarHtml(profile.display_name, profile.avatar_url, "sm");
+      renderFeed(); renderStoryBar(); renderOwnHeader(); renderUnreadBadge(); renderPeers(); renderThread(); syncNotifButton();
+    }
+
+    /* ---------- Onglets ---------- */
+    function switchTab(t) {
+      currentTab = t; if (t === "feed") { lsSet("bb_feed_seen", String(Date.now())); renderFeedBadge(); } $("fabNew").classList.toggle("hidden", t !== "messages" || !$("threadView").classList.contains("hidden"));
+      $("feedTab").classList.toggle("hidden", t !== "feed");
+      $("messagesTab").classList.toggle("hidden", t !== "messages");
+      $("profileTab").classList.toggle("hidden", t !== "profile");
+      $("groupsTab").classList.toggle("hidden", t !== "groups"); $("tabGroups").classList.toggle("active", t === "groups");
+      if (t === "groups") renderGroups();
+      $("reelsTab").classList.toggle("hidden", t !== "reels"); $("tabReels").classList.toggle("active", t === "reels");
+      $("notifTab").classList.toggle("hidden", t !== "notif"); $("tabNotif").classList.toggle("active", t === "notif");
+      if (t === "notif") openNotifs();
+      $("tabFeed").classList.toggle("active", t === "feed");
+      $("tabMessages").classList.toggle("active", t === "messages");
+      $("tabProfile").classList.toggle("active", t === "profile");
+      if (t === "messages") { if (activePeerId) openThread(activePeerId); else { showThread(false); loadConvs(); } }
+    }
+    $("tabFeed").onclick = () => switchTab("feed");
+    $("tabMessages").onclick = () => switchTab("messages");
+    $("tabProfile").onclick = () => switchTab("profile");
+    $("tabGroups").onclick = () => switchTab("groups");
+    $("tabNotif").onclick = () => switchTab("notif");
+    $("tabReels").onclick = () => switchTab("reels");
+
+    /* ---------- Fil d'actualité ---------- */
+    async function loadFeed() {
+      const [{ data: rows, error }, { data: likes }, { data: sv }] = await Promise.all([
+        sb.from("posts").select("id,author_id,content,image_url,likes_count,comments_count,shares_count,created_at,profiles!posts_author_id_fkey(display_name,avatar_url)").is("group_id", null).order("created_at", { ascending: false }).limit(50),
+        sb.from("post_likes").select("post_id,kind").eq("user_id", me.id),
+        sb.from("saved_posts").select("post_id").eq("user_id", me.id)
+      ]);
+      if (error) throw error;
+      feedRows = rows || []; likedIds = new Map((likes || []).map((l) => [l.post_id, l.kind]));
+      savedIds = new Set((sv || []).map((x) => x.post_id));
+      const { data: fl } = await sb.from("follows").select("followee_id").eq("follower_id", me.id);
+      followSet = new Set((fl || []).map((x) => x.followee_id)); rankPosts();
+    }
+
+    const both = (ev, fn) => { [$("feedList"), $("filList"), $("myPosts"), $("postBody")].forEach((el) => el.addEventListener(ev, fn)); };
+    let onlineIds = new Set(), presenceChannel = null, myPostsData = [];
+    const avatarWithDot = (name, url, pid) => `<span class="av-wrap">${avatarHtml(name, url)}${onlineIds.has(pid) ? '<i class="online-dot"></i>' : ""}</span>`;
+    let feedRows = [], savedIds = new Set(), followSet = new Set(), feedSort = lsGet("bb_sort", "smart");
+    function rankPosts() {
+      if (feedSort === "recent") { posts = feedRows.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); return; }
+      const now = Date.now(), aff = {};
+      feedRows.forEach((r) => { if (likedIds.has(r.id)) aff[r.author_id] = (aff[r.author_id] || 0) + 1; });
+      const score = (r) => ((r.likes_count || 0) + 3 * (r.comments_count || 0) + (followSet.has(r.author_id) ? 5 : 0) + 2 * (aff[r.author_id] || 0) + 1) / Math.pow((now - new Date(r.created_at)) / 36e5 + 2, 1.3);
+      posts = feedRows.slice().sort((a, b) => score(b) - score(a));
+    }
+    $("photoBtn").onclick = () => $("postPhoto").click();
+    const syncSortBtn = () => { $("sortBtn").textContent = feedSort === "recent" ? "Récents" : "Pour toi"; };
+    $("sortBtn").onclick = () => { feedSort = feedSort === "recent" ? "smart" : "recent"; lsSet("bb_sort", feedSort); syncSortBtn(); rankPosts(); renderFeed(); };
+    syncSortBtn();
+    let openComments = new Set(), commentsByPost = new Map(), commentDrafts = new Map();
+
+    const replyTo = new Map();
+    function commentHtml(c, id, reply) {
+      const img = safeUrl(c.image_url), name = c.profiles?.display_name || "Membre";
+      return `<div class="comment" style="${reply ? "margin-left:34px;" : ""}">
+        <span class="clickable" data-profile="${esc(c.author_id)}">${avatarHtml(name, c.profiles?.avatar_url, "sm")}</span>
+        <div style="flex:1;min-width:0;"><div class="comment-body">
+          <strong class="clickable" data-profile="${esc(c.author_id)}">${esc(name)}</strong><small>${esc(timeAgo(c.created_at))}</small>
+          ${c.content ? fmt(c.content) : ""}${img ? `<img class="post-img" src="${esc(img)}" alt="Photo" style="max-height:200px;width:auto;max-width:100%;margin-top:6px;" />` : ""}
+        </div>
+        <div class="post-meta" style="justify-content:flex-start;gap:14px;margin:2px 0 0 8px;">
+          <button type="button" class="link" style="color:var(--muted);" data-creply="${esc(String(c.id))}" data-cname="${esc(name)}" data-cauthor="${esc(c.author_id)}" data-cpost="${esc(id)}">Répondre</button>
+          ${(c.author_id === me.id || isOwner) ? `<button type="button" class="link" data-cdel="${esc(String(c.id))}" data-cpost="${esc(id)}">Supprimer</button>` : ""}
+        </div></div></div>`;
+    }
+    function renderComments(id) {
+      const list = commentsByPost.get(id), rt = replyTo.get(id);
+      let items;
+      if (list === undefined) items = '<div class="empty" style="padding:8px">Chargement…</div>';
+      else if (!list.length) items = '<div class="empty" style="padding:8px">Aucun commentaire. Lance la discussion !</div>';
+      else items = list.filter((c) => !c.parent_id).map((c) => commentHtml(c, id, false) + list.filter((r) => String(r.parent_id) === String(c.id)).map((r) => commentHtml(r, id, true)).join("")).join("");
+      return `<div class="comments">${items}
+        ${rt ? `<div class="post-meta" style="justify-content:flex-start;gap:8px;">Réponse à ${esc(rt.name)} <button type="button" class="link" data-ccancel="${esc(id)}">Annuler</button></div>` : ""}
+        <div class="comment-form">
+          <button type="button" class="btn iconbtn" data-cphoto="${esc(id)}" aria-label="Ajouter une photo">${CAMI}</button>
+          <input class="field" data-cinput="${esc(id)}" maxlength="500" placeholder="Écrire un commentaire… (@ pour identifier)" value="${esc(commentDrafts.get(id) || "")}" />
+          <button type="button" class="btn btn-primary btn-small" data-csend="${esc(id)}">Envoyer</button>
+        </div></div>`;
+    }
+    function renderPostCard(p) {
+      const name = p.profiles?.display_name || "Membre", img = safeUrl(p.image_url), kind = likedIds.get(p.id), open = openComments.has(p.id), mineP = p.author_id === me.id, n = (v) => Number(v) || 0;
+      return `
+      <article class="card" data-id="${esc(p.id)}">
+        <div style="display:flex;align-items:flex-start;gap:8px;">
+          <div class="post-head clickable" data-profile="${esc(p.author_id)}" style="flex:1;min-width:0;">
+            ${avatarHtml(name, p.profiles?.avatar_url, "sm")}
+            <div><strong>${esc(name)}</strong><div class="post-meta">${esc(timeAgo(p.created_at))}</div></div>
+          </div>
+          <button type="button" class="btn iconbtn2" data-pmenu="${esc(p.id)}" aria-label="Options">${IC.dots}</button>
+        </div>
+        ${p.content ? `<p class="post-text">${fmt(p.content)}</p>` : ""}
+        ${img ? `<img class="post-img" src="${esc(img)}" alt="Photo de la publication" loading="lazy" referrerpolicy="no-referrer" />` : ""}
+        <div class="post-bar">
+          <button type="button" class="btn btn-small act ${kind ? "liked" : ""}" data-like="${esc(p.id)}">${kind ? rx(kind, 20) : IC.thumb} ${n(p.likes_count)}</button>
+          <button type="button" class="btn btn-small act ${open ? "liked" : ""}" data-comments="${esc(p.id)}">${IC.comment} ${n(p.comments_count)}</button>
+          ${mineP ? `<span class="btn btn-small act">${IC.share} ${n(p.shares_count)}</span>` : `<button type="button" class="btn btn-small act" data-share="${esc(p.id)}" aria-label="Partager">${IC.share} ${n(p.shares_count)}</button>`}
+        </div>
+        ${open ? renderComments(p.id) : ""}
+      </article>`;
+    }
+    function openPostMenu(id) {
+      const p = posts.find((x) => x.id === id); if (!p) return;
+      const mineP = p.author_id === me.id, items = [];
+      if (mineP) items.push(["Modifier la publication", () => openEdit(id, p.content)]);
+      items.push([savedIds.has(id) ? "Retirer des enregistrements" : "Enregistrer la publication", () => toggleSave(id)]);
+      if (!mineP) { items.push(["Envoyer un message à l'auteur", () => startDm(p.author_id)]); items.push(["Signaler la publication", () => reportPost(id)]); }
+      if (mineP || isOwner) items.push(["Supprimer la publication", () => deletePost(id)]);
+      showSheet(items);
+    }
+    function renderFeed() {
+      const mine = posts.filter((p) => p.author_id === me.id).length;
+      $("profileStats").textContent = isOwner ? "Propriétaire" : "Membre";
+      if (!posts.length) { $("feedList").innerHTML = '<div class="empty">Aucune publication pour le moment. Écris la première !</div>'; return; }
+      $("feedList").innerHTML = posts.map(renderPostCard).join("");
+    }
+
+    function rerenderPost(id, focusInput = false) {
+      const p = posts.find((x) => x.id === id); if (!p) return;
+      if (lbPost && lbPost.id === id && !$("lightbox").classList.contains("hidden")) setTimeout(renderLightbox, 0);
+      document.querySelectorAll(`article[data-id="${CSS.escape(id)}"]`).forEach((el) => { el.outerHTML = renderPostCard(p); });
+      if (focusInput) { const i = [...document.querySelectorAll(`[data-cinput="${CSS.escape(id)}"]`)].find((x) => x.offsetParent); if (i) i.focus(); }
+    }
+
+    async function toggleComments(id) {
+      if (openComments.has(id)) { openComments.delete(id); return rerenderPost(id); }
+      openComments.add(id); rerenderPost(id);
+      const { data, error } = await sb.from("comments").select("id,author_id,parent_id,image_url,content,created_at,profiles!comments_author_id_fkey(display_name,avatar_url)")
+        .eq("post_id", id).order("created_at", { ascending: true }).limit(100);
+      if (error) { openComments.delete(id); rerenderPost(id); return toast(error.message); }
+      commentsByPost.set(id, data || []); rerenderPost(id, true);
+    }
+    async function sendComment(id, forced, imageUrl) {
+      const input = [...document.querySelectorAll(`[data-cinput="${CSS.escape(id)}"]`)].find((x) => x.offsetParent);
+      let content = (forced || (input ? input.value : commentDrafts.get(id) || "")).trim();
+      if (!content && !imageUrl) return;
+      content = encodeMentions(content);
+      const rt = replyTo.get(id), row = { post_id: id, author_id: me.id, content, image_url: imageUrl || "" };
+      if (rt) row.parent_id = rt.cid;
+      const { data, error } = await sb.from("comments").insert(row).select("id,author_id,parent_id,image_url,content,created_at,profiles!comments_author_id_fkey(display_name,avatar_url)").single();
+      if (error) return toast("Commentaire refusé : " + error.message);
+      const list = commentsByPost.get(id) || []; list.push(data); commentsByPost.set(id, list);
+      const p = posts.find((x) => x.id === id); if (p) p.comments_count = (p.comments_count || 0) + 1;
+      commentDrafts.delete(id); replyTo.delete(id); rerenderPost(id, true);
+    }
+    async function deleteComment(postId, cid) {
+      let q = sb.from("comments").delete().eq("id", cid); if (!isOwner) q = q.eq("author_id", me.id);
+      const { error } = await q;
+      if (error) return toast(error.message);
+      commentsByPost.set(postId, (commentsByPost.get(postId) || []).filter((c) => String(c.id) !== String(cid)));
+      const p = posts.find((x) => x.id === postId); if (p) p.comments_count = Math.max(0, (p.comments_count || 1) - 1);
+      rerenderPost(postId);
+    }
+
+    const feedClick = async (e) => {
+      const t = (sel) => e.target.closest(sel);
+      let el;
+      if ((el = t("img.post-img"))) { const pid = el.closest("article")?.dataset.id; return openPhoto(el.src, posts.find((x) => x.id === pid)); }
+      if ((el = t("[data-pmenu]"))) return openPostMenu(el.dataset.pmenu);
+      if ((el = t("[data-like]"))) { if (suppressClick) return; return setReaction(el.dataset.like, likedIds.has(el.dataset.like) ? null : "like"); }
+      if ((el = t("[data-comments]"))) return toggleComments(el.dataset.comments);
+      if ((el = t("[data-sticker]"))) return sendComment(el.dataset.spost, "[s]" + el.dataset.sticker);
+      if ((el = t("[data-save]"))) return toggleSave(el.dataset.save);
+      if ((el = t("[data-share]"))) return sharePost(el.dataset.share);
+      if ((el = t("[data-creply]"))) { const pid = el.dataset.cpost; replyTo.set(pid, { cid: el.dataset.creply, name: el.dataset.cname }); mentionMap.set(el.dataset.cname.replace(/[|\[\]]/g, ""), el.dataset.cauthor); commentDrafts.set(pid, "@" + el.dataset.cname.replace(/[|\[\]]/g, "") + " "); return rerenderPost(pid, true); }
+      if ((el = t("[data-ccancel]"))) { replyTo.delete(el.dataset.ccancel); commentDrafts.delete(el.dataset.ccancel); return rerenderPost(el.dataset.ccancel); }
+      if ((el = t("[data-cphoto]"))) { cmtTarget = el.dataset.cphoto; return $("cmtFile").click(); }
+      if ((el = t("[data-csend]"))) return sendComment(el.dataset.csend);
+      if ((el = t("[data-cdel]"))) return deleteComment(el.dataset.cpost, el.dataset.cdel);
+      if ((el = t("[data-del]"))) return deletePost(el.dataset.del);
+      if ((el = t("[data-report]"))) return reportPost(el.dataset.report);
+      if ((el = t("[data-edit]"))) return openEdit(el.dataset.edit, (posts.find((x) => x.id === el.dataset.edit) || {}).content);
+      if ((el = t("[data-dm]"))) return startDm(el.dataset.dm);
+      if ((el = t("[data-profile]"))) return openProfile(el.dataset.profile);
+    };
+    both("click", feedClick);
+    both("input", (e) => { const i = e.target.closest("[data-cinput]"); if (i) commentDrafts.set(i.dataset.cinput, i.value); });
+    both("keydown", (e) => { const i = e.target.closest("[data-cinput]"); if (i && e.key === "Enter") { e.preventDefault(); sendComment(i.dataset.cinput); } });
+
+    /* ---------- Profils des autres membres + message direct ---------- */
+    function closeProfile() { $("profileModal").classList.add("hidden"); $("profileModal").classList.remove("full"); }
+    async function openProfile(id) {
+      if (id === me.id) { closeProfile(); return switchTab("profile"); }
+      $("pmBody").innerHTML = '<div class="empty">Chargement…</div>';
+      $("profileModal").classList.remove("hidden");
+      $("profileModal").classList.add("full");
+      const [{ data: prof }, { data: rows }, c, pc] = await Promise.all([
+        sb.from("profiles").select("id,display_name,bio,avatar_url,cover_url,city,job,school").eq("id", id).maybeSingle(),
+        sb.from("posts").select("id,content,image_url,created_at").eq("author_id", id).order("created_at", { ascending: false }).limit(20),
+        loadCounts(id), sb.from("posts").select("id", { count: "exact", head: true }).eq("author_id", id)]);
+      if (!prof) { $("pmBody").innerHTML = '<div class="empty">Profil introuvable.</div><button class="btn" data-pmclose>Fermer</button>'; return; }
+      const cu = safeUrl(prof.cover_url).replace(/\(/g, "%28").replace(/\)/g, "%29"), following = c.followerIds.includes(me.id);
+      const list = (rows || []).map((r) => {
+        const img = safeUrl(r.image_url);
+        return `<div class="pm-post"><div class="post-meta">${esc(fmtDate(r.created_at))}</div>
+          ${r.content ? `<p class="post-text">${esc(r.content)}</p>` : ""}
+          ${img ? `<img class="post-img" src="${esc(img)}" alt="Photo" loading="lazy" referrerpolicy="no-referrer" />` : ""}</div>`;
+      }).join("") || '<div class="empty">Aucune publication.</div>';
+const iFollow = c.followerIds.includes(me.id), theyFollow = c.followingIds.includes(me.id);
+      const info = infoLine(prof).map(esc).join(" · ");
+      $("pmBody").innerHTML = `
+        <div class="cover pf-cover" style="${cu ? `background-image:url(${esc(cu)})` : ""}">
+          <button class="btn btn-small" data-pmclose style="position:absolute;top:10px;left:10px;" aria-label="Retour">←</button>
+          <button class="btn btn-small" data-psheet="${esc(prof.id)}" style="position:absolute;top:10px;right:10px;" aria-label="Plus">⋯</button>
+        </div>
+        <div class="pf-avatar" data-avatar="${esc(prof.id)}" data-avurl="${esc(prof.avatar_url || "")}">${avatarHtml(prof.display_name, prof.avatar_url)}</div>
+        <div class="pf-name">${esc(prof.display_name || "Membre")}</div>
+        <div class="pf-counts"><span><b>${c.followers}</b> followers</span>·<span><b>${c.following}</b> suivi(e)s</span>·<span><b>${pc.count || 0}</b> publications</span></div>
+        ${prof.bio ? `<div class="pf-bio">${esc(prof.bio)}</div>` : ""}
+        ${info ? `<div class="pf-info">${info}</div>` : ""}
+        <div class="pf-actions">
+          <button type="button" class="btn" data-follow="${esc(prof.id)}">${iFollow && theyFollow ? "✓ Ami(e)s" : iFollow ? "✓ Suivi(e)" : "Suivre"}</button>
+          <button type="button" class="btn btn-primary" data-dm="${esc(prof.id)}">Message</button>
+        </div>
+        <div style="padding:12px 16px 0;font-weight:700;border-top:1px solid var(--border);">Publications</div>
+        <div style="padding:0 16px 24px;">${list}</div>`;
+    }
+    function showSheet(items) {
+      const d = document.createElement("div"); d.className = "sheet";
+      d.innerHTML = `<div class="sheet-in">${items.map((it, i) => `<button type="button" data-i="${i}">${it[0]}</button>`).join("")}</div>`;
+      d.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { d.remove(); items[+b.dataset.i][1](); } else if (e.target === d) d.remove(); });
+      document.body.appendChild(d);
+    }
+    function openProfileSheet(id) {
+      showSheet([
+        ["Voir les liens d'amitié", () => toast("Bientôt disponible")],
+        ["Signaler le profil", () => reportProfile(id)],
+        ["Bloquer", () => toast("Bientôt disponible")],
+        ["Inviter des ami(e)s", shareInvite],
+        ["Suivre / ne plus suivre", () => toggleFollow(id)],
+        ["Copier le lien du profil", async () => { const u = location.origin + location.pathname + "#profil-" + id; try { await navigator.clipboard.writeText(u); toast("Lien du profil copié"); } catch { toast(u); } }]
+      ]);
+    }
+    async function toggleFollow(id) {
+      const m = { follower_id: me.id, followee_id: id };
+      const { data } = await sb.from("follows").select("follower_id").match(m).maybeSingle();
+      const { error } = data ? await sb.from("follows").delete().match(m) : await sb.from("follows").insert(m);
+      if (error) return toast(error.message);
+      openProfile(id); renderOwnHeader();
+    }
+    async function reportProfile(id) {
+      const { error } = await sb.from("profile_reports").insert({ reported_id: id, reporter_id: me.id, reason: "Signalement de profil" });
+      toast(error ? (error.code === "23505" ? "Déjà signalé" : error.message) : "Profil signalé");
+    }
+    $("profileModal").addEventListener("click", (e) => {
+      if (e.target === $("profileModal") || e.target.closest("[data-pmclose]")) return closeProfile();
+      const d = e.target.closest("[data-dm]"); if (d) return startDm(d.dataset.dm);
+      const f = e.target.closest("[data-follow]"); if (f) return toggleFollow(f.dataset.follow);
+      const av = e.target.closest("[data-avatar]"); if (av) return openAvatar(av.dataset.avatar, av.dataset.avurl);
+      const sh = e.target.closest("[data-psheet]"); if (sh) return openProfileSheet(sh.dataset.psheet);
+      const v = e.target.closest("[data-pview]"); if (v) return openProfile(v.dataset.pview);
+      const r = e.target.closest("[data-preport]"); if (r) reportProfile(r.dataset.preport);
+    });
+    async function startDm(id) {
+      closeProfile();
+      if (!peers.some((p) => p.id === id)) await loadPeers();
+      activePeerId = null; switchTab("messages");
+      await openThread(id);
+    }
+
+    async function setReaction(id, kind) {
+      const p = posts.find((x) => x.id === id); if (!p) return;
+      const prev = likedIds.get(id);
+      if (kind === prev) kind = null;
+      if (!prev && kind) p.likes_count = (p.likes_count || 0) + 1;
+      else if (prev && !kind) p.likes_count = Math.max(0, (p.likes_count || 1) - 1);
+      if (kind) { likedIds.set(id, kind); playSound(kind); } else likedIds.delete(id);
+      rerenderPost(id);
+      const m = { post_id: id, user_id: me.id };
+      const { error } = !kind ? await sb.from("post_likes").delete().match(m)
+        : prev ? await sb.from("post_likes").update({ kind }).match(m)
+        : await sb.from("post_likes").insert({ ...m, kind });
+      if (error) { toast(error.message); await loadFeed(); renderFeed(); }
+    }
+    function hidePicker() { document.getElementById("reactPicker")?.remove(); }
+    function showPicker(id, btn) {
+      hidePicker();
+      const r = btn.getBoundingClientRect(), d = document.createElement("div");
+      d.id = "reactPicker"; d.className = "picker";
+      d.style.cssText = `position:fixed;z-index:30;left:${Math.max(8, Math.min(r.left, innerWidth - 330))}px;top:${Math.max(8, r.top - 54)}px`;
+      d.innerHTML = Object.entries(REACTIONS).map(([k]) => `<button type="button" data-react="${k}" data-pid="${esc(id)}" title="${k}">${rx(k, 36)}</button>`).join("");
+      document.body.appendChild(d);
+    }
+    both("pointerdown", (e) => {
+      suppressClick = false; const b = e.target.closest("[data-like]"); if (!b) return;
+      clearTimeout(pressTimer); pressTimer = setTimeout(() => { suppressClick = true; showPicker(b.dataset.like, b); }, 450);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => both(ev, () => clearTimeout(pressTimer)));
+    both("contextmenu", (e) => { if (e.target.closest("[data-like]")) e.preventDefault(); });
+    document.addEventListener("click", (e) => {
+      if (suppressClick) { suppressClick = false; return; }
+      const r = e.target.closest("[data-react]"); if (r) setReaction(r.dataset.pid, r.dataset.react);
+      hidePicker();
+    });
+
+    async function loadCounts(id) {
+      const [a, b] = await Promise.all([
+        sb.from("follows").select("follower_id").eq("followee_id", id).limit(5000),
+        sb.from("follows").select("followee_id").eq("follower_id", id).limit(5000)]);
+      const followerIds = (a.data || []).map((x) => x.follower_id), following = (b.data || []).map((x) => x.followee_id), fs = new Set(following);
+      return { followingIds: following, followers: followerIds.length, following: following.length, friends: followerIds.filter((x) => fs.has(x)).length, followerIds };
+    }
+    async function renderMyPosts() {
+      const { data } = await sb.from("posts").select("id,author_id,content,image_url,likes_count,comments_count,shares_count,created_at,profiles!posts_author_id_fkey(display_name,avatar_url)").eq("author_id", me.id).is("group_id", null).order("created_at", { ascending: false }).limit(30);
+      (data || []).forEach((r) => { if (!feedRows.some((x) => x.id === r.id)) feedRows.push(r); });
+      rankPosts(); drawMyPosts();
+    }
+    function drawMyPosts() {
+      const mine = feedRows.filter((r) => r.author_id === me.id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      $("myPosts").innerHTML = '<div style="padding:4px 16px;font-weight:700;">Mes publications</div>' + (mine.map(renderPostCard).join("") || '<div class="empty">Aucune publication pour le moment.</div>');
+    }
+    $("myPosts").addEventListener("click", async (e) => { const ed = e.target.closest("[data-myedit]"); if (ed) return openEdit(ed.dataset.myedit, (myPostsData.find((x) => x.id === ed.dataset.myedit) || {}).content); const d = e.target.closest("[data-mydel]"); if (!d) return; await deletePost(d.dataset.mydel); renderMyPosts(); renderOwnHeader(); });
+    async function renderOwnHeader() {
+      renderMyPosts(); $("dashBtn").classList.toggle("hidden", !boostMode);
+      $("profileBio").textContent = profile.bio || ""; $("profileInfo").textContent = infoLine(profile).join(" · ");
+      const cu = safeUrl(profile.cover_url);
+      $("coverBox").style.backgroundImage = cu ? `url("${cu}")` : "";
+      $("boostBtn").innerHTML = boostMode ? "Revenir au mode simple" : FLAME + " Activer le mode Boost";
+      const [c, n] = await Promise.all([loadCounts(me.id), sb.from("posts").select("id", { count: "exact", head: true }).eq("author_id", me.id)]);
+      const pubs = `<span><b>${n.count || 0}</b> publications</span>`;
+      $("countsRow").innerHTML = boostMode
+        ? `<span><b>${c.followers}</b> followers ${FLAME}</span><span><b>${c.following}</b> suivis</span>${pubs}`
+        : `<span><b>${c.friends}</b> amis</span><span><b>${c.following}</b> suivis</span>${pubs}`;
+    }
+    $("menuBtn").onclick = (e) => { e.stopPropagation(); $("menuPop").classList.toggle("hidden"); };
+    document.addEventListener("click", (e) => { if (!e.target.closest("#menuPop")) $("menuPop").classList.add("hidden"); });
+    $("boostBtn").onclick = () => { boostMode = !boostMode; lsSet("bb_boost", boostMode ? "1" : "0"); $("menuPop").classList.add("hidden"); renderOwnHeader(); };
+    $("editToggle").onclick = () => $("editBox").classList.toggle("hidden");
+
+    async function toggleSave(id) {
+      const was = savedIds.has(id); if (was) savedIds.delete(id); else savedIds.add(id); rerenderPost(id);
+      const m = { user_id: me.id, post_id: id };
+      const { error } = was ? await sb.from("saved_posts").delete().match(m) : await sb.from("saved_posts").insert(m);
+      if (error) { toast(error.message); if (was) savedIds.add(id); else savedIds.delete(id); rerenderPost(id); }
+      else toast(was ? "Retiré des enregistrements" : "Publication enregistrée");
+    }
+    async function sharePost(id) {
+      const p = posts.find((x) => x.id === id); if (!p) return;
+      if (!confirm("Partager cette publication sur ton journal ?")) return;
+      const content = `↪ ${p.profiles?.display_name || "Membre"} : ${p.content || ""}`.slice(0, 2000);
+      const { error } = await sb.from("posts").insert({ author_id: me.id, content, image_url: p.image_url || "", shared_from: id });
+      if (error) return toast(error.message);
+      toast("Partagé sur ton journal"); await loadFeed(); renderFeed();
+    }
+    $("savedBtn").onclick = async () => {
+      $("menuPop").classList.add("hidden"); $("pmBody").innerHTML = '<div class="empty">Chargement…</div>'; $("profileModal").classList.remove("hidden");
+      const { data } = await sb.from("saved_posts").select("posts!saved_posts_post_id_fkey(id,content,image_url,created_at,profiles!posts_author_id_fkey(display_name))").eq("user_id", me.id).order("created_at", { ascending: false }).limit(50);
+      const list = (data || []).map((r) => r.posts).filter(Boolean).map((p) => { const img = safeUrl(p.image_url);
+        return `<div class="pm-post"><strong>${esc(p.profiles?.display_name || "Membre")}</strong> <span class="post-meta">${esc(fmtDate(p.created_at))}</span>${p.content ? `<p class="post-text">${esc(p.content)}</p>` : ""}${img ? `<img class="post-img" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ""}</div>`; }).join("") || '<div class="empty">Aucune publication enregistrée.</div>';
+      $("pmBody").innerHTML = `<h3 style="margin:0 0 8px;">Enregistrés</h3><button class="btn" data-pmclose>Fermer</button>${list}`;
+    };
+
+    async function deletePost(id) {
+      if (!confirm("Supprimer cette publication ?")) return;
+      let q = sb.from("posts").delete().eq("id", id); if (!isOwner) q = q.eq("author_id", me.id);
+      const { error } = await q;
+      if (error) return toast(error.message);
+      feedRows = feedRows.filter((p) => p.id !== id); posts = posts.filter((p) => p.id !== id); renderFeed(); renderFil(); drawMyPosts(); toast("Publication supprimée");
+    }
+    async function reportPost(id) {
+      const { error } = await sb.from("reports").insert({ post_id: id, reporter_id: me.id, reason: "Signalement utilisateur" });
+      toast(error ? (error.code === "23505" ? "Déjà signalé" : error.message) : "Signalement enregistré");
+    }
+    $("refreshBtn").onclick = async () => { showLoader(true); try { await Promise.all([loadFeed(), loadStories()]); renderFeed(); renderStoryBar(); } catch (e) { toast(e.message); } finally { showLoader(false); } };
+    let ptrY = null;
+    addEventListener("touchstart", (e) => { ptrY = (scrollY <= 0 && currentTab === "feed" && me) ? e.touches[0].clientY : null; }, { passive: true });
+    addEventListener("touchend", (e) => { if (ptrY !== null && e.changedTouches[0].clientY - ptrY > 90) $("refreshBtn").click(); ptrY = null; }, { passive: true });
+
+    /* ---------- Publication (texte + photo avec aperçu) ---------- */
+    function resetComposer() {
+      $("postText").value = ""; $("postPhoto").value = ""; draftFile = null;
+      $("photoPreview").classList.add("hidden"); $("photoPreview").removeAttribute("src"); $("clearPhotoBtn").classList.add("hidden");
+    }
+    $("postPhoto").onchange = (e) => {
+      const f = e.target.files?.[0] || null;
+      if (f && !f.type.startsWith("image/")) { e.target.value = ""; return toast("Choisis une image"); }
+      if (f && f.size > 15 * 1024 * 1024) { e.target.value = ""; return toast("Image trop lourde (15 Mo max)"); }
+      draftFile = f;
+      if (!f) { $("photoPreview").classList.add("hidden"); $("clearPhotoBtn").classList.add("hidden"); return; }
+      const r = new FileReader(); r.onload = () => { $("photoPreview").src = r.result; $("photoPreview").classList.remove("hidden"); $("clearPhotoBtn").classList.remove("hidden"); }; r.readAsDataURL(f);
+    };
+    $("clearPhotoBtn").onclick = () => { $("postPhoto").value = ""; draftFile = null; $("photoPreview").classList.add("hidden"); $("clearPhotoBtn").classList.add("hidden"); };
+
+    // Réduit la photo (1280 px max, JPEG) avant l'envoi pour économiser data et stockage.
+    async function compressImage(file) {
+      try {
+        if (file.type === "image/gif") return file;
+        const bmp = await createImageBitmap(file);
+        const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement("canvas"); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
+        return blob && blob.size < file.size ? blob : file;
+      } catch { return file; }
+    }
+
+    $("publishBtn").onclick = async () => {
+      const content = encodeMentions($("postText").value.trim());
+      if (!content && !draftFile) return toast("Ajoute un texte ou une photo");
+      $("publishBtn").disabled = true; showLoader(true, "Publication…");
+      try {
+        let imageUrl = "";
+        if (draftFile) {
+          const blob = await compressImage(draftFile);
+          const ext = blob.type === "image/gif" ? "gif" : "jpg";
+          const path = `${me.id}/${uuid()}.${ext}`;
+          $("uploadBar").classList.remove("hidden"); $("uploadFill").style.width = "40%";
+          const { error: upErr } = await sb.storage.from("post-images").upload(path, blob, { upsert: false, contentType: blob.type || "image/jpeg" });
+          if (upErr) throw new Error("Photo refusée par le stockage : " + upErr.message);
+          $("uploadFill").style.width = "100%";
+          imageUrl = sb.storage.from("post-images").getPublicUrl(path).data.publicUrl;
+        }
+        const { error } = await sb.from("posts").insert({ author_id: me.id, content, image_url: imageUrl });
+        if (error) throw new Error("Publication refusée : " + error.message);
+        resetComposer(); toast("Publication envoyée");
+        await loadFeed(); renderFeed();
+      } catch (e) { toast(e.message || "Erreur d'envoi"); }
+      finally { showLoader(false); $("publishBtn").disabled = false; setTimeout(() => { $("uploadBar").classList.add("hidden"); $("uploadFill").style.width = "0"; }, 400); }
+    };
+
+    /* ---------- Messages directs ---------- */
+    async function loadPeers() {
+      const { data } = await sb.from("profiles").select("id,display_name,avatar_url").neq("id", me.id).order("display_name").limit(200);
+      peers = data || [];
+    }
+    const renderUnreadBadge = () => {
+      const total = [...unreadBySender.values()].reduce((a, b) => a + b, 0);
+      $("unreadTabBadge").textContent = total > 15 ? "15+" : String(total);
+      $("unreadTabBadge").classList.toggle("hidden", total <= 0);
+    };
+    async function refreshUnread() {
+      const { data } = await sb.from("messages").select("sender_id").eq("recipient_id", me.id).is("read_at", null);
+      const next = new Map(); (data || []).forEach((r) => next.set(r.sender_id, (next.get(r.sender_id) || 0) + 1));
+      unreadBySender = next; renderUnreadBadge(); renderPeers();
+    }
+    function renderPeers() {
+      if (!peers.length) { $("peerList").innerHTML = '<span style="color:var(--muted);font-size:13px;">Aucun autre membre pour le moment.</span>'; return; }
+      $("peerList").innerHTML = peers.map((p) => {
+        const n = unreadBySender.get(p.id) || 0;
+        return `<button type="button" class="peer-chip ${p.id === activePeerId ? "active" : ""}" data-peer="${esc(p.id)}">${onlineIds.has(p.id) ? '<i class="online-dot inline"></i>' : ""}${esc(p.display_name || "Membre")}${n ? `<span class="chip-badge">${n}</span>` : ""}</button>`;
+      }).join("");
+    }
+    $("peerList").addEventListener("click", (e) => { const b = e.target.closest("[data-peer]"); if (b) openThread(b.dataset.peer); });
+
+    function renderThread() {
+      const peer = peers.find((p) => p.id === activePeerId);
+      $("msgPeerLabel").textContent = peer ? (peer.display_name || "Membre") : "Choisis un membre";
+      $("thAvatar").innerHTML = peer ? avatarWithDot(peer.display_name, peer.avatar_url, peer.id) : "";
+      $("thStatus").textContent = peer ? (onlineIds.has(peer.id) ? "Actif" : "Hors ligne") : "";
+      if (!peer) { $("threadBox").innerHTML = '<div class="empty">Sélectionne un membre pour discuter.</div>'; return; }
+      if (!thread.length) { $("threadBox").innerHTML = '<div class="empty">Aucun message. Dis bonjour !</div>'; return; }
+      const lastMine = thread.map((m) => m.sender_id === me.id).lastIndexOf(true);
+      $("threadBox").innerHTML = thread.map((m, i) => {
+        const mine = m.sender_id === me.id, prev = thread[i - 1];
+        const sep = !prev || new Date(m.created_at) - new Date(prev.created_at) > 30 * 60000 ? `<div class="tsep">${esc(timeShort(m.created_at))}</div>` : "";
+        let st = "";
+        if (mine && i === lastMine) st = `<div class="mstat">${m.read_at ? avatarHtml(peer.display_name, peer.avatar_url) + "<span>Vu</span>" : onlineIds.has(peer.id) ? IC.delivered + "<span>Reçu</span>" : IC.sent + "<span>Envoyé</span>"}</div>`;
+        return `${sep}<div class="mrow ${mine ? "mine" : ""}">${mine ? "" : avatarHtml(peer.display_name, peer.avatar_url, "xs")}<div class="mcol"><div class="bubble ${mine ? "mine" : "theirs"}">${mediaHtml(m)}${m.content ? esc(m.content) : ""}</div>${st}</div></div>`;
+      }).join("");
+      $("threadBox").scrollTop = $("threadBox").scrollHeight;
+    }
+    async function openThread(peerId) {
+      activePeerId = peerId; thread = []; showThread(true); renderPeers(); renderThread();
+      const a = me.id, b = peerId;
+      const { data, error } = await sb.from("messages").select("id,sender_id,recipient_id,content,created_at,read_at,image_url,audio_url")
+        .or(`and(sender_id.eq.${a},recipient_id.eq.${b}),and(sender_id.eq.${b},recipient_id.eq.${a})`)
+        .order("created_at", { ascending: true }).limit(200);
+      if (error) return toast(error.message);
+      if (activePeerId !== peerId) return;
+      thread = data || []; await signFor(thread); renderThread();
+      if (unreadBySender.get(peerId)) { await sb.rpc("mark_messages_read", { peer: peerId }); unreadBySender.delete(peerId); renderUnreadBadge(); renderPeers(); }
+    }
+    async function pushMessage(fields) {
+      const { data, error } = await sb.from("messages").insert({ sender_id: me.id, recipient_id: activePeerId, ...fields }).select("id,sender_id,recipient_id,content,created_at,read_at,image_url,audio_url").single();
+      if (error) { toast("Message refusé : " + error.message); return false; }
+      await signFor([data]); thread.push(data); renderThread(); loadConvs(); playSound("send"); return true;
+    }
+    async function sendMessage() {
+      const content = $("msgInput").value.trim();
+      if (!activePeerId) return toast("Choisis d'abord un membre");
+      if (!content) return;
+      $("sendMsgBtn").disabled = true;
+      const ok = await pushMessage({ content });
+      $("sendMsgBtn").disabled = false;
+      if (ok) $("msgInput").value = "";
+    }
+    $("sendMsgBtn").onclick = sendMessage;
+    $("msgInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendMessage(); } });
+
+    function setupRealtime() {
+      teardownRealtime(); setupPresence();
+      msgChannel = sb.channel("bb-msgs-" + me.id)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `recipient_id=eq.${me.id}` }, async (payload) => {
+          const m = payload.new; setTimeout(loadConvs, 300); if (msgNotif && !mutedPeers.has(m.sender_id)) playSound("msg");
+          if (!peers.some((p) => p.id === m.sender_id)) await loadPeers();
+          const viewing = currentTab === "messages" && activePeerId === m.sender_id && !document.hidden;
+          if (viewing) { await signFor([m]); thread.push(m); renderThread(); sb.rpc("mark_messages_read", { peer: m.sender_id }); }
+          else { unreadBySender.set(m.sender_id, (unreadBySender.get(m.sender_id) || 0) + 1); renderUnreadBadge(); renderPeers(); showBrowserNotification(m.sender_id, m.content || "Photo ou message vocal"); }
+        })
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `sender_id=eq.${me.id}` }, (payload) => {
+          const t = thread.find((x) => x.id === payload.new.id); if (t) { t.read_at = payload.new.read_at; renderThread(); }
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${me.id}` }, async () => {
+          await loadNotifs(); playSound("notif");
+          const nt = notifs[0];
+          if (document.hidden && nt) pushNotif("Blessbook", (nt.profiles?.display_name || "Quelqu'un") + " " + ({ like: "a réagi à votre publication", comment: "a commenté votre publication", share: "a partagé votre publication", follow: "s'est abonné(e) à vous" }[nt.kind] || ""));
+        })
+        .subscribe();
+    }
+    function setupPresence() {
+      presenceChannel = sb.channel("bb-online", { config: { presence: { key: me.id } } });
+      presenceChannel.on("presence", { event: "sync" }, () => { onlineIds = new Set(Object.keys(presenceChannel.presenceState())); renderConvs(); renderPeers(); renderThread(); })
+        .subscribe(async (st) => { if (st === "SUBSCRIBED" && onlineStatus) await presenceChannel.track({ at: Date.now() }); });
+    }
+    function teardownRealtime() { if (msgChannel && sb) sb.removeChannel(msgChannel); msgChannel = null; if (presenceChannel && sb) sb.removeChannel(presenceChannel); presenceChannel = null; onlineIds = new Set(); }
+    function teardownRealtimeOld() {}
+
+    /* ---------- Profil ---------- */
+    $("saveProfileBtn").onclick = async () => {
+      const display_name = $("nameInput").value.trim();
+      const avatar_url = $("avatarInput").value.trim();
+      if (!display_name) return toast("Le pseudo ne peut pas être vide");
+      if (avatar_url && !safeUrl(avatar_url)) return toast("URL d'avatar invalide");
+      const next = { display_name, bio: $("bioInput").value.trim(), avatar_url, city: $("infoCity").value.trim(), job: $("infoJob").value.trim(), school: $("infoSchool").value.trim() };
+      const { error } = await sb.from("profiles").update(next).eq("id", me.id);
+      if (error) return toast(error.message);
+      profile = { ...profile, ...next }; $("editBox").classList.add("hidden"); syncUI(); toast("Profil enregistré");
+    };
+
+    async function squareAvatar(file) {
+      const bmp = await createImageBitmap(file), side = Math.min(bmp.width, bmp.height), out = Math.min(1080, side);
+      const c = document.createElement("canvas"); c.width = c.height = out;
+      c.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
+      return new Promise((res) => c.toBlob(res, "image/jpeg", 0.92));
+    }
+    $("avatarFile").onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      if (!f.type.startsWith("image/")) { e.target.value = ""; return toast("Choisis une image"); }
+      toast("Envoi de la photo…");
+      try {
+        const blob = await squareAvatar(f);
+        if (!blob) throw new Error("Image illisible");
+        const path = `${me.id}/avatar-${Date.now()}.jpg`;
+        const { error } = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (error) throw error;
+        const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+        const { error: e2 } = await sb.from("profiles").update({ avatar_url: url }).eq("id", me.id);
+        if (e2) throw e2;
+        profile.avatar_url = url; await sb.from("posts").insert({ author_id: me.id, content: "A mis à jour sa photo de profil", image_url: url }); await loadFeed(); syncUI(); toast("Photo de profil mise à jour");
+      } catch (err) { toast(err.message || "Erreur d'envoi"); }
+      finally { e.target.value = ""; }
+    };
+
+    async function cropTo(file, w, h) {
+      const bmp = await createImageBitmap(file), k = Math.max(w / bmp.width, h / bmp.height), sw = w / k, sh = h / k;
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      c.getContext("2d").drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, w, h);
+      return new Promise((res) => c.toBlob(res, "image/jpeg", 0.92));
+    }
+    $("coverFile").onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      if (!f.type.startsWith("image/")) { e.target.value = ""; return toast("Choisis une image"); }
+      toast("Envoi de la couverture…");
+      try {
+        const blob = await cropTo(f, 1600, 533); if (!blob) throw new Error("Image illisible");
+        const path = `${me.id}/cover-${Date.now()}.jpg`;
+        const { error } = await sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (error) throw error;
+        const url = sb.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+        const { error: e2 } = await sb.from("profiles").update({ cover_url: url }).eq("id", me.id);
+        if (e2) throw e2;
+        profile.cover_url = url; await sb.from("posts").insert({ author_id: me.id, content: "A mis à jour sa photo de couverture", image_url: url }); await loadFeed(); syncUI(); toast("Couverture mise à jour");
+      } catch (err) { toast(err.message || "Erreur d'envoi"); }
+      finally { e.target.value = ""; }
+    };
+
+    /* ---------- Stories (24 h) ---------- */
+    let stories = [], svList = [], svIdx = 0, svTimer = null;
+    async function loadStories() {
+      try {
+        const { data } = await sb.from("stories").select("id,author_id,image_url,created_at,profiles!stories_author_id_fkey(display_name,avatar_url)")
+          .gt("expires_at", new Date().toISOString()).order("created_at", { ascending: true }).limit(200);
+        stories = data || [];
+      } catch { stories = []; }
+    }
+    function renderStoryBar() {
+      if (!me) return;
+      const groups = [], seen = new Map(), last = {};
+      stories.forEach((st) => { last[st.author_id] = st.image_url; if (!seen.has(st.author_id)) { const g = { id: st.author_id, p: st.profiles }; seen.set(st.author_id, g); groups.push(g); } });
+      groups.sort((a, b) => (b.id === me.id) - (a.id === me.id));
+      const bg = (u) => { const x = safeUrl(u).replace(/\(/g, "%28").replace(/\)/g, "%29"); return x ? `background-image:url(${esc(x)})` : ""; };
+      const nm = (g) => esc(g.id === me.id ? "Ta story" : (g.p?.display_name || "Membre"));
+      $("storyBar").innerHTML = `<div class="scard" data-sadd style="${bg(profile.avatar_url)}"><span class="plus">+</span><span class="sname">Créer une story</span></div>`
+        + groups.map((g) => `<div class="scard" data-sopen="${esc(g.id)}" style="${bg(last[g.id])}"><span class="story-ring">${avatarHtml(g.p?.display_name, g.p?.avatar_url)}</span><span class="sname">${nm(g)}</span></div>`).join("");
+      $("msgStories").innerHTML = `<div class="story-chip" data-sadd><div class="story-ring" style="background:var(--border)"><div class="avatar">+</div></div><div>Ajouter</div></div>`
+        + groups.map((g) => `<div class="story-chip" data-sopen="${esc(g.id)}"><div class="story-ring">${avatarHtml(g.p?.display_name, g.p?.avatar_url)}</div><div>${nm(g)}</div></div>`).join("");
+    }
+    const storyClick = (e) => {
+      if (e.target.closest("[data-sadd]")) return $("storyFile").click();
+      const o = e.target.closest("[data-sopen]"); if (o) openStory(o.dataset.sopen);
+    };
+    $("storyBar").addEventListener("click", storyClick); $("msgStories").addEventListener("click", storyClick);
+    $("storyFile").onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      if (!f.type.startsWith("image/")) { e.target.value = ""; return toast("Choisis une image"); }
+      showLoader(true, "Publication de la story…");
+      try {
+        const blob = await compressImage(f), path = `${me.id}/story-${uuid()}.jpg`;
+        const { error } = await sb.storage.from("post-images").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
+        if (error) throw error;
+        const url = sb.storage.from("post-images").getPublicUrl(path).data.publicUrl;
+        const { error: e2 } = await sb.from("stories").insert({ author_id: me.id, image_url: url });
+        if (e2) throw e2;
+        await loadStories(); renderStoryBar(); toast("Story publiée pour 24 h");
+      } catch (err) { toast(err.message || "Erreur d'envoi"); }
+      finally { showLoader(false); e.target.value = ""; }
+    };
+    async function storyFooter(st) {
+      const f = $("svFoot"); if (!f) return;
+      if (st.author_id === me.id) {
+        const { data } = await sb.from("story_views").select("viewer_id,reaction,profiles!story_views_viewer_id_fkey(display_name,avatar_url)").eq("story_id", st.id).order("created_at", { ascending: false });
+        if (!$("svFoot") || svList[svIdx]?.id !== st.id) return;
+        f.innerHTML = `<button class="btn" data-sviews type="button">${(data || []).length} spectateur(s)</button><div id="svList" class="hidden" style="max-height:30vh;overflow-y:auto;margin-top:8px;">${(data || []).map((v) => `<div class="conv" style="padding:6px 0;">${avatarHtml(v.profiles?.display_name, v.profiles?.avatar_url, "sm")}<b style="flex:1;">${esc(v.profiles?.display_name || "Membre")}</b>${v.reaction ? rx(v.reaction, 22) : ""}</div>`).join("") || '<div class="empty">Personne pour le moment.</div>'}</div>`;
+      } else {
+        sb.from("story_views").insert({ story_id: st.id, viewer_id: me.id }).then(() => {});
+        f.innerHTML = `<div class="sv-react">${Object.keys(REACTIONS).map((k) => `<button type="button" data-srx="${k}" aria-label="${k}">${rx(k, 34)}</button>`).join("")}</div><div class="sv-reply"><input id="svMsg" class="field" placeholder="Envoyez un message…" /><button class="btn btn-primary" data-ssend type="button">Envoyer</button></div>`;
+      }
+    }
+    async function storyReact(k) {
+      const st = svList[svIdx]; if (!st) return;
+      playSound(k);
+      const { error } = await sb.from("story_views").update({ reaction: k }).match({ story_id: st.id, viewer_id: me.id });
+      toast(error ? "Réaction refusée : " + error.message : "Réaction envoyée");
+    }
+    async function storySend() {
+      const st = svList[svIdx], text = ($("svMsg")?.value || "").trim(); if (!st || !text) return;
+      const { error } = await sb.from("messages").insert({ sender_id: me.id, recipient_id: st.author_id, content: "Réponse à votre story : " + text });
+      if (error) return toast("Message refusé : " + error.message);
+      $("svMsg").value = ""; playSound("send"); toast("Message envoyé");
+    }
+    $("storyView").addEventListener("focusin", (e) => { if (e.target.id === "svMsg") clearTimeout(svTimer); });
+    function openStory(authorId) { svList = stories.filter((x) => x.author_id === authorId); svIdx = 0; $("storyView").classList.remove("hidden"); showStory(); }
+    function closeStory() { clearTimeout(svTimer); $("storyView").classList.add("hidden"); $("storyView").innerHTML = ""; }
+    function showStory() {
+      clearTimeout(svTimer);
+      const st = svList[svIdx]; if (!st) return closeStory();
+      const name = st.profiles?.display_name || "Membre";
+      $("storyView").innerHTML = `<div class="sv">
+        <div class="sv-bars">${svList.map((_, i) => `<div><i style="width:${i < svIdx ? 100 : 0}%"></i></div>`).join("")}</div>
+        <div style="display:flex;align-items:center;gap:8px;padding:0 12px 8px;color:#fff;">${avatarHtml(name, st.profiles?.avatar_url, "sm")}<b>${esc(name)}</b><small>${esc(fmtDate(st.created_at))}</small><span style="flex:1"></span>
+          ${(st.author_id === me.id || isOwner) ? `<button class="btn btn-small" data-sdel="${esc(st.id)}">Supprimer</button>` : ""}<button class="btn btn-small" data-sclose>✕</button></div>
+        <img class="story-img" src="${esc(safeUrl(st.image_url))}" alt="Story" data-snav /><div id="svFoot" class="sv-foot"></div></div>`;
+      requestAnimationFrame(() => { const f = $("storyView").querySelectorAll(".sv-bars i")[svIdx]; if (f) { f.style.transition = "width 5s linear"; f.style.width = "100%"; } });
+      svTimer = setTimeout(() => { svIdx++; showStory(); }, 5000);
+      storyFooter(st);
+    }
+    $("storyView").addEventListener("click", async (e) => {
+      const rxb = e.target.closest("[data-srx]"); if (rxb) return storyReact(rxb.dataset.srx);
+      if (e.target.closest("[data-ssend]")) return storySend();
+      if (e.target.closest("[data-sviews]")) { clearTimeout(svTimer); $("svList").classList.toggle("hidden"); return; }
+      if (e.target.closest("[data-sclose]")) return closeStory();
+      const d = e.target.closest("[data-sdel]");
+      if (d) {
+        const { error } = await sb.from("stories").delete().eq("id", d.dataset.sdel);
+        if (error) return toast(error.message);
+        stories = stories.filter((x) => x.id !== d.dataset.sdel); svList = svList.filter((x) => x.id !== d.dataset.sdel);
+        renderStoryBar(); svIdx = Math.min(svIdx, svList.length); return showStory();
+      }
+      if (e.target.closest("[data-snav]")) { svIdx += e.clientX < innerWidth / 2 ? -1 : 1; if (svIdx < 0) svIdx = 0; showStory(); }
+    });
+
+    /* ---------- Groupes ---------- */
+    let groups = [], allMembers = [], myGroupIds = new Set(), currentGroup = null;
+    async function loadGroups() {
+      const [a, b] = await Promise.all([
+        sb.from("groups").select("id,name,description,owner_id,created_at").order("created_at", { ascending: false }).limit(100),
+        sb.from("group_members").select("group_id,user_id").limit(5000)]);
+      if (a.error) throw a.error;
+      groups = a.data || []; allMembers = b.data || [];
+      myGroupIds = new Set(allMembers.filter((m) => m.user_id === me.id).map((m) => m.group_id));
+    }
+    async function renderGroups() {
+      $("groupView").classList.add("hidden"); $("groupList").classList.remove("hidden");
+      $("groupItems").innerHTML = '<div class="empty">Chargement…</div>';
+      try { await loadGroups(); } catch (e) { $("groupItems").innerHTML = ""; return toast(e.message); }
+      const cnt = {}; allMembers.forEach((m) => cnt[m.group_id] = (cnt[m.group_id] || 0) + 1);
+      const list = groups.slice().sort((a, b) => myGroupIds.has(b.id) - myGroupIds.has(a.id));
+      $("groupItems").innerHTML = list.length ? list.map((g) => `<div class="pm-post clickable" data-gopen="${esc(g.id)}"><strong>${esc(g.name)}</strong> ${myGroupIds.has(g.id) ? '<span class="chip-badge" style="background:var(--accent)">Membre</span>' : ""}<div class="post-meta" style="justify-content:flex-start;">${cnt[g.id] || 0} membre(s)</div><div style="font-size:14px;">${esc((g.description || "").slice(0, 120))}</div></div>`).join("") : '<div class="empty">Aucun groupe. Crée le premier !</div>';
+    }
+    async function openGroup(id) {
+      const g = groups.find((x) => x.id === id); if (!g) return;
+      currentGroup = id;
+      const n = allMembers.filter((m) => m.group_id === id).length, member = myGroupIds.has(id), admin = g.owner_id === me.id;
+      $("groupList").classList.add("hidden"); $("groupView").classList.remove("hidden");
+      $("gvName").textContent = g.name; $("gvDesc").textContent = g.description || ""; $("gvMeta").textContent = `${n} membre(s)`;
+      $("gvJoin").textContent = admin ? "Tu es l'admin" : member ? "Quitter le groupe" : "Rejoindre"; $("gvJoin").disabled = admin;
+      $("gvDel").classList.toggle("hidden", !(admin || isOwner)); $("gvCompose").classList.toggle("hidden", !member);
+      $("gvPosts").innerHTML = '<div class="empty">Chargement…</div>';
+      const { data, error } = await sb.from("posts").select("id,author_id,content,created_at,profiles!posts_author_id_fkey(display_name,avatar_url)").eq("group_id", id).order("created_at", { ascending: false }).limit(50);
+      if (error) return toast(error.message);
+      $("gvPosts").innerHTML = (data || []).map((p) => `<article class="card"><div class="post-head clickable" data-gprofile="${esc(p.author_id)}">${avatarHtml(p.profiles?.display_name, p.profiles?.avatar_url, "sm")}<div><strong>${esc(p.profiles?.display_name || "Membre")}</strong><div class="post-meta">${esc(fmtDate(p.created_at))}</div></div></div><p class="post-text">${esc(p.content)}</p>${(p.author_id === me.id || admin || isOwner) ? `<div class="post-bar"><button class="btn btn-small btn-danger" data-gpdel="${esc(p.id)}">Supprimer</button></div>` : ""}</article>`).join("") || '<div class="empty">Aucune publication dans ce groupe.</div>';
+    }
+    $("groupsTab").addEventListener("click", async (e) => {
+      let el;
+      if ((el = e.target.closest("[data-gopen]"))) return openGroup(el.dataset.gopen);
+      if ((el = e.target.closest("[data-gprofile]"))) return openProfile(el.dataset.gprofile);
+      if ((el = e.target.closest("[data-gpdel]"))) {
+        const { error } = await sb.from("posts").delete().eq("id", el.dataset.gpdel);
+        return error ? toast(error.message) : openGroup(currentGroup);
+      }
+    });
+    $("newGroupBtn").onclick = () => $("newGroupForm").classList.toggle("hidden");
+    $("gCreate").onclick = async () => {
+      const name = $("gName").value.trim(); if (name.length < 3) return toast("Nom trop court (3 caractères min.)");
+      showLoader(true);
+      const { data, error } = await sb.from("groups").insert({ name, description: $("gDesc").value.trim(), owner_id: me.id }).select("id").single();
+      if (error) { showLoader(false); return toast(error.message); }
+      $("gName").value = ""; $("gDesc").value = ""; $("newGroupForm").classList.add("hidden");
+      try { await loadGroups(); await openGroup(data.id); } catch (err) { toast(err.message); }
+      showLoader(false); toast("Groupe créé");
+    };
+    $("gvJoin").onclick = async () => {
+      const m = { group_id: currentGroup, user_id: me.id }, member = myGroupIds.has(currentGroup);
+      const { error } = member ? await sb.from("group_members").delete().match(m) : await sb.from("group_members").insert(m);
+      if (error) return toast(error.message);
+      await loadGroups(); openGroup(currentGroup);
+    };
+    $("gvPost").onclick = async () => {
+      const content = $("gvText").value.trim(); if (!content) return;
+      const { error } = await sb.from("posts").insert({ author_id: me.id, content, group_id: currentGroup });
+      if (error) return toast(error.message);
+      $("gvText").value = ""; openGroup(currentGroup);
+    };
+    $("gvDel").onclick = async () => {
+      if (!confirm("Supprimer ce groupe et toutes ses publications ?")) return;
+      const { error } = await sb.from("groups").delete().eq("id", currentGroup);
+      if (error) return toast(error.message);
+      toast("Groupe supprimé"); renderGroups();
+    };
+    $("groupBack").onclick = renderGroups;
+
+    /* ---------- Discussions (style Messenger) + Menu ---------- */
+    let convs = [];
+    function showThread(on) { $("fabNew").classList.toggle("hidden", on || currentTab !== "messages"); $("threadView").classList.toggle("hidden", !on); $("convView").classList.toggle("hidden", on); }
+    async function loadConvs() {
+      if (!me) return;
+      const { data } = await sb.from("messages").select("id,sender_id,recipient_id,content,created_at,read_at,image_url,audio_url").or(`sender_id.eq.${me.id},recipient_id.eq.${me.id}`).order("created_at", { ascending: false }).limit(300);
+      const seen = new Map();
+      (data || []).forEach((m) => { const pid = m.sender_id === me.id ? m.recipient_id : m.sender_id; if (!seen.has(pid)) seen.set(pid, m); });
+      convs = [...seen.entries()].map(([pid, m]) => ({ pid, m })); renderConvs();
+    }
+    function renderConvs() {
+      $("convList").innerHTML = convs.length ? convs.map(({ pid, m }) => {
+        const pr = peers.find((x) => x.id === pid) || {}, n = unreadBySender.get(pid) || 0;
+        return `<div class="conv" data-peer="${esc(pid)}">${avatarWithDot(pr.display_name, pr.avatar_url, pid)}
+          <div style="flex:1;min-width:0;"><b>${esc(pr.display_name || "Membre")}</b><div class="conv-last ${n ? "unread" : ""}">${m.sender_id === me.id ? "Toi : " : ""}${esc(m.content || (m.image_url ? "Photo" : m.audio_url ? "Message vocal" : ""))}</div></div>
+          <div class="post-meta" style="flex-direction:column;align-items:flex-end;gap:4px;">${esc(timeShort(m.created_at))}${n ? `<span class="chip-badge">${n}</span>` : ""}</div></div>`;
+      }).join("") : '<div class="empty">Aucune discussion pour le moment. Choisis un membre ci-dessous pour écrire.</div>';
+    }
+    $("convList").addEventListener("click", (e) => { const c = e.target.closest("[data-peer]"); if (c) openThread(c.dataset.peer); });
+    $("threadView").addEventListener("click", (e) => { if (e.target.closest("[data-soon]")) toast("Appels : bientôt disponible"); });
+    $("threadBack").onclick = () => { activePeerId = null; showThread(false); renderPeers(); loadConvs(); };
+
+    const closeMenu = () => $("menuPage").classList.add("hidden");
+    $("menuOpenBtn").onclick = () => $("menuPage").classList.remove("hidden");
+    $("menuClose").onclick = closeMenu;
+    async function shareInvite() {
+      const url = location.origin + location.pathname.replace(/[^/]*$/, ""), data = { title: "Blessbook", text: "Rejoins-moi sur Blessbook !", url };
+      if (navigator.share) { try { await navigator.share(data); } catch {} return; }
+      try { await navigator.clipboard.writeText(url); toast("Lien copié : envoie-le à tes amis"); } catch { toast(url); }
+    }
+    async function openFriends() {
+      $("pmBody").innerHTML = '<div class="empty">Chargement…</div>'; $("profileModal").classList.remove("hidden");
+      const c = await loadCounts(me.id), fs = new Set(c.followingIds), ids = c.followerIds.filter((x) => fs.has(x));
+      let rows = [];
+      if (ids.length) { const { data } = await sb.from("profiles").select("id,display_name,avatar_url").in("id", ids); rows = data || []; }
+      $("pmBody").innerHTML = `<h3 style="margin:0 0 4px;">Amis (${rows.length})</h3><div class="post-meta" style="justify-content:flex-start;margin-bottom:8px;">Deux personnes qui se suivent mutuellement sont amies.</div><button class="btn" data-pmclose>Fermer</button>`
+        + (rows.map((r) => `<div class="pm-post clickable" data-pview="${esc(r.id)}" style="display:flex;gap:10px;align-items:center;">${avatarHtml(r.display_name, r.avatar_url, "sm")}<b>${esc(r.display_name || "Membre")}</b></div>`).join("") || '<div class="empty">Pas encore d\'amis. Suis des membres : s\'ils te suivent aussi, vous devenez amis.</div>');
+    }
+    $("menuPage").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-go]"); if (!b) return;
+      const g = b.dataset.go;
+      if (g === "soon") return toast("Bientôt disponible");
+      closeMenu();
+      if (g === "friends") openFriends();
+      else if (g === "groups") switchTab("groups");
+      else if (g === "feed") openFil();
+      else if (g === "saved") $("savedBtn").click();
+      else if (g === "invite") shareInvite();
+      else if (g === "report") location.href = "mailto:zannoumerveilblessing@gmail.com?subject=" + encodeURIComponent("Signalement Blessbook");
+      else if (g === "logout") $("logoutBtn").click();
+    });
+    $("cfgBtn").addEventListener("click", closeMenu);
+
+    /* ---------- Fil mondial, modification, caméras ---------- */
+    function renderFil() {
+      $("filList").innerHTML = feedRows.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(renderPostCard).join("") || '<div class="empty">Aucune publication pour le moment.</div>';
+    }
+    async function openFil() {
+      $("filPage").classList.remove("hidden"); $("filList").innerHTML = '<div class="empty">Chargement…</div>';
+      try { await loadFeed(); } catch (e) { toast(e.message); }
+      renderFil();
+    }
+    $("filClose").onclick = () => { $("filPage").classList.add("hidden"); renderFeed(); };
+    $("filRefresh").onclick = openFil;
+    let editId = null;
+    function openEdit(id, text) { editId = id; $("editText").value = decodeForEdit(text); $("editModal").classList.remove("hidden"); $("editText").focus(); }
+    $("editCancel").onclick = () => $("editModal").classList.add("hidden");
+    $("editSave").onclick = async () => {
+      const content = encodeMentions($("editText").value.trim());
+      const { error } = await sb.from("posts").update({ content }).eq("id", editId).eq("author_id", me.id);
+      if (error) return toast("Modification refusée : " + error.message);
+      const p = feedRows.find((x) => x.id === editId); if (p) p.content = content;
+      $("editModal").classList.add("hidden"); toast("Publication modifiée");
+      renderFeed(); renderFil(); renderMyPosts();
+    };
+    function takePhoto(id, cam) { const f = $(id); f.setAttribute("capture", cam); f.click(); setTimeout(() => f.removeAttribute("capture"), 1500); }
+    $("camAvatar").onclick = () => showSheet([
+      ["Ajouter à la story", () => $("storyFile").click()],
+      ["Voir la story", () => stories.some((x) => x.author_id === me.id) ? openStory(me.id) : toast("Aucune story active")],
+      ["Prendre une photo", () => takePhoto("avatarFile", "user")],
+      ["Importer une photo", () => $("avatarFile").click()],
+      ["Voir la photo de profil", () => openAvatar(me.id, profile.avatar_url)]]);
+    $("camCover").onclick = () => showSheet([["Prendre une photo", () => takePhoto("coverFile", "environment")], ["Importer une photo", () => $("coverFile").click()]]);
+
+    /* Photo en grand */
+    let lbPost = null, lbUrl = "";
+    function openPhoto(url, post) { lbUrl = url; lbPost = post || null; renderLightbox(); $("lightbox").classList.remove("hidden"); }
+    function renderLightbox() {
+      const p = lbPost ? (posts.find((x) => x.id === lbPost.id) || lbPost) : null, liked = p && likedIds.has(p.id);
+      $("lightbox").innerHTML = `<div class="lb"><div class="mp-head"><button class="btn" data-lbclose type="button">✕</button></div><img src="${esc(lbUrl)}" alt="Photo" />
+        ${p ? `<div class="lb-bar"><button class="btn" data-lblike="${esc(p.id)}" type="button">${liked ? rx(likedIds.get(p.id), 22) : IC.thumb} ${Number(p.likes_count) || 0}</button><span>${Number(p.comments_count) || 0} commentaire(s) · ${Number(p.shares_count) || 0} partage(s)</span></div>` : ""}</div>`;
+    }
+    $("lightbox").addEventListener("click", (e) => {
+      if (e.target.closest("[data-lbclose]")) { $("lightbox").classList.add("hidden"); $("lightbox").innerHTML = ""; lbPost = null; return; }
+      const l = e.target.closest("[data-lblike]"); if (l) setReaction(l.dataset.lblike, likedIds.has(l.dataset.lblike) ? null : "like");
+    });
+    $("profileTab").addEventListener("click", (e) => { if (e.target.closest("#avatarBox")) openAvatar(me.id, profile.avatar_url); });
+    async function openAvatar(uid, url) {
+      if (!safeUrl(url)) return toast("Pas encore de photo de profil");
+      const SEL = "id,author_id,content,image_url,likes_count,comments_count,shares_count,created_at,profiles!posts_author_id_fkey(display_name,avatar_url)";
+      let { data } = await sb.from("posts").select(SEL).eq("author_id", uid).eq("image_url", url).is("group_id", null).limit(1);
+      if (!(data && data[0]) && uid === me.id) {
+        const { data: ins } = await sb.from("posts").insert({ author_id: me.id, content: "A mis à jour sa photo de profil", image_url: url }).select(SEL).single();
+        if (ins) { data = [ins]; }
+      }
+      let post = null;
+      if (data && data[0]) { post = feedRows.find((x) => x.id === data[0].id); if (!post) { feedRows.push(data[0]); rankPosts(); post = data[0]; } if (uid === me.id) drawMyPosts(); }
+      openPhoto(url, post);
+    }
+
+    /* Recherche, + messages, tableau de bord */
+    $("searchBtn").onclick = () => { $("searchPage").classList.remove("hidden"); $("searchInput").focus(); };
+    $("searchClose").onclick = () => $("searchPage").classList.add("hidden");
+    let searchT; $("searchInput").oninput = () => { clearTimeout(searchT); searchT = setTimeout(runSearch, 300); };
+    async function runSearch() {
+      const q = $("searchInput").value.trim();
+      if (q.length < 2) { $("searchResults").innerHTML = '<div class="empty">Tape au moins 2 lettres.</div>'; return; }
+      const { data, error } = await sb.from("profiles").select("id,display_name,avatar_url,bio").ilike("display_name", `%${q.replace(/[%_\\]/g, "\\$&")}%`).limit(20);
+      if (error) return toast(error.message);
+      $("searchResults").innerHTML = (data || []).filter((r) => r.id !== me.id).map((r) => `<div class="conv" data-pview="${esc(r.id)}">${avatarHtml(r.display_name, r.avatar_url)}<div style="min-width:0;"><b>${esc(r.display_name)}</b><div class="conv-last">${esc(r.bio || "")}</div></div></div>`).join("") || '<div class="empty">Aucun résultat.</div>';
+    }
+    $("searchResults").addEventListener("click", (e) => { const v = e.target.closest("[data-pview]"); if (v) openProfile(v.dataset.pview); });
+    $("fabNew").onclick = () => { if (!peers.length) return toast("Aucun membre pour le moment"); showSheet(peers.slice(0, 30).map((pr) => [esc(pr.display_name || "Membre"), () => openThread(pr.id)])); };
+    $("dashClose").onclick = () => $("dashPage").classList.add("hidden");
+    const openDash = async () => {
+      $("menuPop").classList.add("hidden"); $("dashPage").classList.remove("hidden"); $("dashBody").innerHTML = '<div class="empty">Chargement…</div>';
+      const since = new Date(Date.now() - 30 * 864e5).toISOString();
+      const [pr, fo, c] = await Promise.all([sb.from("posts").select("id,likes_count,comments_count,created_at").eq("author_id", me.id),
+        sb.from("follows").select("follower_id", { count: "exact", head: true }).eq("followee_id", me.id).gte("created_at", since), loadCounts(me.id)]);
+      const rows = pr.data || [], recent = rows.filter((r) => r.created_at >= since), ids = rows.map((r) => r.id), sum = (k) => recent.reduce((n, r) => n + (r[k] || 0), 0);
+      let com = [], rea = [];
+      if (ids.length) {
+        [com, rea] = (await Promise.all([
+          sb.from("comments").select("content,created_at,profiles!comments_author_id_fkey(display_name)").in("post_id", ids).neq("author_id", me.id).order("created_at", { ascending: false }).limit(6),
+          sb.from("post_likes").select("kind,created_at,profiles!post_likes_user_id_fkey(display_name)").in("post_id", ids).neq("user_id", me.id).order("created_at", { ascending: false }).limit(6)])).map((r) => r.data || []);
+      }
+      const items = [...com.map((x) => ({ t: x.created_at, h: `<b>${esc(x.profiles?.display_name || "Membre")}</b> a commenté : ${esc(x.content.startsWith("[s]") ? x.content.slice(3) : x.content)}` })),
+        ...rea.map((x) => ({ t: x.created_at, h: `<b>${esc(x.profiles?.display_name || "Membre")}</b> a réagi ${rx(x.kind, 16)}` }))].sort((a, b) => new Date(b.t) - new Date(a.t));
+      $("dashBody").innerHTML = `
+        <div class="stat" style="margin:0 16px 14px;"><b style="font-size:18px;margin:0;">${esc(profile.display_name)}</b>${isOwner ? "Propriétaire · " : ""}Compte actif · membre depuis le ${esc(new Date(me.created_at).toLocaleDateString("fr-FR"))}</div>
+        <div style="padding:0 16px;font-weight:700;">Statistiques · 30 derniers jours</div>
+        <div class="mp-grid" style="margin-top:8px;"><div class="stat">Publications<b>${recent.length}</b></div><div class="stat">Réactions reçues<b>${sum("likes_count")}</b></div><div class="stat">Commentaires reçus<b>${sum("comments_count")}</b></div><div class="stat">Nouveaux abonnés<b>${fo.count || 0}</b></div></div>
+        <div style="padding:16px 16px 0;font-weight:700;">Audience</div>
+        <div class="mp-grid" style="margin-top:8px;"><div class="stat">Followers<b>${c.followers}</b></div><div class="stat">Suivis<b>${c.following}</b></div><div class="stat">Amis<b>${c.friends}</b></div><div class="stat">Publications<b>${rows.length}</b></div></div>
+        <div style="padding:16px 16px 0;font-weight:700;">Interactions récentes</div>
+        <div style="padding:6px 16px;">${items.slice(0, 8).map((i) => `<div class="pm-post"><div class="post-meta">${esc(timeAgo(i.t))}</div>${i.h}</div>`).join("") || '<div class="empty">Aucune interaction pour le moment.</div>'}</div>`;
+    };
+    $("dashBtn").onclick = openDash;
+
+    /* ---------- Photos et messages vocaux dans les discussions ---------- */
+    const mediaUrls = new Map();
+    async function signFor(msgs) {
+      const paths = [...new Set(msgs.flatMap((m) => [m.image_url, m.audio_url]).filter((x) => x && !mediaUrls.has(x)))];
+      if (!paths.length) return;
+      const { data } = await sb.storage.from("chat-media").createSignedUrls(paths, 7200);
+      (data || []).forEach((d) => { if (d.signedUrl) mediaUrls.set(d.path, d.signedUrl); });
+    }
+    function mediaHtml(m) {
+      if (m.image_url) { const u = mediaUrls.get(m.image_url); return u ? `<img class="msg-img" src="${esc(u)}" alt="Photo" data-mimg />` : "Photo…"; }
+      if (m.audio_url) { const u = mediaUrls.get(m.audio_url); return u ? `<audio controls preload="none" src="${esc(u)}"></audio>` : "Message vocal…"; }
+      return "";
+    }
+    $("threadBox").addEventListener("click", (e) => { const i = e.target.closest("[data-mimg]"); if (i) openPhoto(i.src, null); });
+    async function sendMedia(blob, kind) {
+      if (!activePeerId) return;
+      showLoader(true, kind === "audio" ? "Envoi du message vocal…" : "Envoi de la photo…");
+      try {
+        const ext = kind === "audio" ? (blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm") : "jpg";
+        const path = `${me.id}/${activePeerId}/${uuid()}.${ext}`;
+        const { error } = await sb.storage.from("chat-media").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
+        if (error) throw new Error("Envoi refusé : " + error.message);
+        await pushMessage(kind === "audio" ? { audio_url: path } : { image_url: path });
+      } catch (err) { toast(err.message || "Erreur d'envoi"); }
+      showLoader(false);
+    }
+    $("msgImgBtn").onclick = () => $("msgFile").click();
+    $("msgFile").onchange = async (e) => {
+      const f = e.target.files?.[0]; e.target.value = "";
+      if (!f) return; if (!f.type.startsWith("image/")) return toast("Choisis une image");
+      await sendMedia(await compressImage(f), "image");
+    };
+    let rec = null, recChunks = [], recCancel = false;
+    function setRecUi(on) { $("micBtn").classList.toggle("rec", on); $("micCancel").classList.toggle("hidden", !on); $("msgInput").placeholder = on ? "Enregistrement… touche le micro pour envoyer" : "Message"; }
+    $("micBtn").onclick = async () => {
+      if (!activePeerId) return;
+      if (rec) { rec.stop(); return; }
+      if (!navigator.mediaDevices || !window.MediaRecorder) return toast("Micro non disponible sur cet appareil");
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = ["audio/webm", "audio/mp4", "audio/ogg"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+        const r = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); rec = r; recChunks = []; recCancel = false;
+        r.ondataavailable = (ev) => { if (ev.data.size) recChunks.push(ev.data); };
+        r.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const type = (r.mimeType || mime || "audio/webm").split(";")[0]; rec = null; setRecUi(false);
+          if (recCancel || !recChunks.length) return;
+          await sendMedia(new Blob(recChunks, { type }), "audio");
+        };
+        r.start(); setRecUi(true);
+      } catch { toast("Micro refusé : autorise-le dans les réglages de ton APK ou de ton navigateur"); }
+    };
+    $("micCancel").onclick = () => { recCancel = true; if (rec) rec.stop(); };
+
+    /* ---------- Sons (synthétisés, sans fichier) ---------- */
+    let soundOn = lsGet("bb_sound", "1") === "1", actx = null;
+    function tone(freq, t0, dur, type = "sine", vol = 0.15, f2) {
+      const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t0);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+    }
+    const SOUNDS = {
+      like: (t) => tone(660, t, 0.14, "sine", 0.2, 990),
+      love: (t) => [523, 659, 784].forEach((f, i) => tone(f, t + i * 0.09, 0.24, "sine", 0.16)),
+      care: (t) => [392, 494, 587].forEach((f) => tone(f, t, 0.55, "sine", 0.1)),
+      haha: (t) => [740, 880, 740, 988].forEach((f, i) => tone(f, t + i * 0.07, 0.08, "square", 0.06)),
+      wow: (t) => tone(300, t, 0.38, "sine", 0.18, 1100),
+      sad: (t) => { tone(330, t, 0.3, "triangle", 0.16); tone(262, t + 0.25, 0.5, "triangle", 0.16, 220); },
+      angry: (t) => { tone(110, t, 0.32, "sawtooth", 0.12); tone(98, t + 0.05, 0.32, "square", 0.05); },
+      msg: (t) => { tone(880, t, 0.1, "sine", 0.18); tone(1175, t + 0.1, 0.18, "sine", 0.18); },
+      send: (t) => tone(1000, t, 0.07, "sine", 0.1, 1400),
+      notif: (t) => { tone(1568, t, 0.38, "sine", 0.16); tone(2093, t + 0.02, 0.3, "sine", 0.05); }
+    };
+    function playSound(name) {
+      if (!soundOn) return;
+      try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); if (SOUNDS[name]) SOUNDS[name](actx.currentTime); } catch {}
+    }
+    addEventListener("pointerdown", () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }, { once: true });
+    const syncSoundBtn = () => { $("soundBtn").textContent = "Sons : " + (soundOn ? "ON" : "OFF"); };
+    $("soundBtn").onclick = () => { soundOn = !soundOn; lsSet("bb_sound", soundOn ? "1" : "0"); syncSoundBtn(); playSound("notif"); };
+    syncSoundBtn();
+
+    /* ---------- Notifications ---------- */
+    let notifs = [];
+    function pushNotif(title, body) {
+      if (!notifEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+      const o = { body, icon: "./icon-192.png", tag: "bb-notif" };
+      if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then((r) => r.showNotification(title, o)).catch(() => { try { new Notification(title, o); } catch {} });
+    }
+    const renderNotifBadge = () => { const n = notifs.filter((x) => !x.read_at).length; $("notifTabBadge").textContent = n > 99 ? "99+" : String(n); $("notifTabBadge").classList.toggle("hidden", n <= 0); };
+    async function loadNotifs() {
+      if (!me) return;
+      const { data } = await sb.from("notifications").select("id,kind,detail,post_id,created_at,read_at,actor_id,profiles!notifications_actor_id_fkey(display_name,avatar_url)").eq("user_id", me.id).order("created_at", { ascending: false }).limit(60);
+      notifs = data || []; renderNotifBadge(); if (currentTab === "notif") renderNotifs();
+    }
+    function notifText(n) {
+      const who = `<b>${esc(n.profiles?.display_name || "Quelqu'un")}</b>`;
+      return n.kind === "like" ? `${who} a réagi ${RXSVG[n.detail] ? rx(n.detail, 16) : ""} à votre publication` : n.kind === "comment" ? `${who} a commenté votre publication` : n.kind === "share" ? `${who} a partagé votre publication` : `${who} s'est abonné(e) à vous`;
+    }
+    function renderNotifs() {
+      $("notifList").innerHTML = notifs.length ? notifs.map((n) => `<div class="conv" data-nid="${n.id}" data-nkind="${esc(n.kind)}" data-npost="${esc(n.post_id || "")}" data-nactor="${esc(n.actor_id)}" style="${n.read_at ? "" : "background:var(--surface);"}">${avatarHtml(n.profiles?.display_name, n.profiles?.avatar_url)}<div style="flex:1;min-width:0;"><div style="font-size:14px;">${notifText(n)}</div><div class="post-meta" style="justify-content:flex-start;">${esc(timeAgo(n.created_at))}</div></div>${n.read_at ? "" : '<i class="online-dot inline" style="background:var(--accent);margin:0;"></i>'}</div>`).join("") : '<div class="empty">Aucune notification pour le moment.</div>';
+    }
+    async function openNotifs() {
+      await loadNotifs(); renderNotifs();
+      const unread = notifs.filter((x) => !x.read_at).map((x) => x.id);
+      if (unread.length) { await sb.from("notifications").update({ read_at: new Date().toISOString() }).in("id", unread); notifs.forEach((x) => { x.read_at = x.read_at || "now"; }); renderNotifBadge(); }
+    }
+    async function openPostById(id) {
+      let p = posts.find((x) => x.id === id);
+      if (!p) {
+        const { data } = await sb.from("posts").select("id,author_id,content,image_url,likes_count,comments_count,shares_count,created_at,profiles!posts_author_id_fkey(display_name,avatar_url)").eq("id", id).maybeSingle();
+        if (!data) return toast("Publication introuvable");
+        feedRows.push(data); rankPosts(); p = data;
+      }
+      $("postBody").innerHTML = renderPostCard(p); $("postPage").classList.remove("hidden");
+    }
+    $("postClose").onclick = () => { $("postPage").classList.add("hidden"); $("postBody").innerHTML = ""; };
+    $("notifList").addEventListener("click", (e) => {
+      const c = e.target.closest("[data-nid]"); if (!c) return;
+      if (c.dataset.nkind === "follow") openProfile(c.dataset.nactor); else if (c.dataset.npost) openPostById(c.dataset.npost);
+    });
+
+    /* ---------- Pastille de l'accueil (nouvelles publications, max 15+) ---------- */
+    function renderFeedBadge() {
+      const seen = +lsGet("bb_feed_seen", "0");
+      const n = (me && currentTab !== "feed") ? feedRows.filter((r) => r.author_id !== me.id && new Date(r.created_at).getTime() > seen).length : 0;
+      $("feedTabBadge").textContent = n > 15 ? "15+" : String(n); $("feedTabBadge").classList.toggle("hidden", n <= 0);
+    }
+    setInterval(async () => { if (me && sb && !document.hidden && currentTab !== "feed") { try { await loadFeed(); renderFeedBadge(); } catch {} } }, 60000);
+
+    /* ---------- Photos dans les commentaires ---------- */
+    let cmtTarget = null;
+    $("cmtFile").onchange = async (e) => {
+      const f = e.target.files?.[0]; e.target.value = "";
+      if (!f || !cmtTarget || !f.type.startsWith("image/")) return;
+      showLoader(true, "Envoi de la photo…");
+      try {
+        const blob = await compressImage(f), path = `${me.id}/c-${uuid()}.jpg`;
+        const { error } = await sb.storage.from("post-images").upload(path, blob, { contentType: "image/jpeg" });
+        if (error) throw error;
+        await sendComment(cmtTarget, undefined, sb.storage.from("post-images").getPublicUrl(path).data.publicUrl);
+      } catch (err) { toast(err.message || "Erreur d'envoi"); }
+      showLoader(false);
+    };
+
+    /* ---------- @mentions ---------- */
+    const mentionMap = new Map();
+    const fmt = (t) => esc(t).replace(/@\[([^|\]]{1,40})\|([0-9a-f-]{36})\]/g, '<b class="mention" data-profile="$2">@$1</b>');
+    const encodeMentions = (t) => { let o = t; mentionMap.forEach((id, name) => { o = o.split("@" + name).join(`@[${name}|${id}]`); }); return o; };
+    const decodeForEdit = (t) => (t || "").replace(/@\[([^|\]]{1,40})\|([0-9a-f-]{36})\]/g, (m, n, id) => { mentionMap.set(n, id); return "@" + n; });
+    let mentionT; const hideMention = () => $("mentionBox").classList.add("hidden");
+    document.addEventListener("input", (e) => {
+      const el = e.target; if (!el.matches || !el.matches("[data-mention],[data-cinput]") || !sb) return;
+      const m = /@([^\s@]{1,20})$/.exec(el.value.slice(0, el.selectionStart)); if (!m) return hideMention();
+      clearTimeout(mentionT);
+      mentionT = setTimeout(async () => {
+        const { data } = await sb.from("profiles").select("id,display_name").ilike("display_name", `${m[1].replace(/[%_\\]/g, "\\$&")}%`).limit(5);
+        if (!data || !data.length) return hideMention();
+        const r = el.getBoundingClientRect(), box = $("mentionBox");
+        box.style.cssText = `left:${Math.max(8, r.left)}px;top:${Math.max(8, r.top - 8 - data.length * 42)}px;width:${Math.min(r.width, 320)}px`;
+        box.innerHTML = data.map((d) => `<button type="button" data-mid="${esc(d.id)}" data-mname="${esc((d.display_name || "").replace(/[|\[\]]/g, ""))}">${esc(d.display_name)}</button>`).join("");
+        box.classList.remove("hidden"); box._el = el;
+      }, 200);
+    });
+    $("mentionBox").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-mid]"); if (!b) return;
+      const el = $("mentionBox")._el, pos = el.selectionStart, before = el.value.slice(0, pos).replace(/@[^\s@]{1,20}$/, "@" + b.dataset.mname + " ");
+      el.value = before + el.value.slice(pos); mentionMap.set(b.dataset.mname, b.dataset.mid); hideMention(); el.focus(); el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    /* ---------- Paramètres de messagerie et infos du contact ---------- */
+    let onlineStatus = lsGet("bb_online", "1") === "1", msgNotif = lsGet("bb_msgnotif", "1") === "1";
+    const mutedPeers = new Set((() => { try { return JSON.parse(lsGet("bb_muted", "[]")); } catch { return []; } })());
+    function applyOnline() { if (!presenceChannel) return; try { onlineStatus ? presenceChannel.track({ at: Date.now() }) : presenceChannel.untrack(); } catch {} }
+    function renderMsgSettings() {
+      const rows = [["online", "Statut En ligne", onlineStatus ? "Oui" : "Non"], ["msgnotif", "Notifications de messages", msgNotif ? "Oui" : "Non"], ["soon", "Invitations", ""], ["soon", "Archive", ""], ["soon", "Invitations à rejoindre un canal", ""]];
+      $("msgSetList").innerHTML = rows.map((r) => `<button class="mp-row" type="button" data-set="${r[0]}">${esc(r[1])}<span style="float:right;color:var(--muted);">${r[2]}</span></button>`).join("") + '<a class="mp-row" href="./confidentialite.html">Confidentialité et sécurité</a>';
+    }
+    $("msgSettingsBtn").onclick = () => { renderMsgSettings(); $("msgSettings").classList.remove("hidden"); };
+    $("msgSetClose").onclick = () => $("msgSettings").classList.add("hidden");
+    $("msgSetList").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-set]"); if (!b) return;
+      if (b.dataset.set === "online") { onlineStatus = !onlineStatus; lsSet("bb_online", onlineStatus ? "1" : "0"); applyOnline(); }
+      else if (b.dataset.set === "msgnotif") { msgNotif = !msgNotif; lsSet("bb_msgnotif", msgNotif ? "1" : "0"); }
+      else toast("Bientôt disponible");
+      renderMsgSettings();
+    });
+    function openContact() {
+      const pr = peers.find((x) => x.id === activePeerId); if (!pr) return;
+      const muted = mutedPeers.has(pr.id), nm = esc(pr.display_name || "Membre");
+      const btn = (act, label, d) => `<button class="rbtn" type="button" data-cact="${act}"><i>${ic(d, 24)}</i>${label}</button>`;
+      const row = (act, label, d) => `<button class="mp-row" type="button" data-cact="${act}" style="display:flex;gap:14px;align-items:center;">${ic(d, 22)}${label}</button>`;
+      $("contactBody").innerHTML = `<div class="bigav" style="text-align:center;">${avatarWithDot(pr.display_name, pr.avatar_url, pr.id)}<h2 style="margin:10px 0 2px;">${nm}</h2><div class="post-meta" style="justify-content:center;">${onlineStatus && onlineIds.has(pr.id) ? "Actif" : "Hors ligne"}</div></div>
+        <div style="display:flex;justify-content:center;gap:8px;margin:16px 0;">${btn("soon", "Appeler", '<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>')}${btn("soon", "Vidéo", '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/>')}${btn("profile", "Profil", '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7"/>')}${btn("mute", muted ? "Réactiver le son" : "Mettre en sourdine", '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.700 21a2 2 0 0 1-3.400 0"/>')}</div>
+        <div class="sect">Actions</div><div class="mp-list" style="margin-top:6px;">${row("share", "Partager le contact", '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.600 13.500l6.800 4M15.400 6.500l-6.800 4"/>')}${row("soon", "Créer un groupe avec " + nm, '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6"/>')}</div>
+        <div class="sect">Confidentialité et assistance</div><div class="mp-list" style="margin-top:6px;">${row("soon", "Bloquer " + nm, '<circle cx="12" cy="12" r="9"/><path d="M5.600 5.600l12.800 12.800"/>')}${row("report", "Signaler", '<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.500v.01"/>')}</div>`;
+      $("contactPage").classList.remove("hidden");
+    }
+    $("threadGear").onclick = openContact;
+    $("contactClose").onclick = () => $("contactPage").classList.add("hidden");
+    $("contactBody").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-cact]"); if (!b) return; const id = activePeerId;
+      if (b.dataset.cact === "soon") return toast("Bientôt disponible");
+      if (b.dataset.cact === "profile") { $("contactPage").classList.add("hidden"); return openProfile(id); }
+      if (b.dataset.cact === "mute") { mutedPeers.has(id) ? mutedPeers.delete(id) : mutedPeers.add(id); lsSet("bb_muted", JSON.stringify([...mutedPeers])); return openContact(); }
+      if (b.dataset.cact === "share") { const u = location.origin + location.pathname + "#profil-" + id; try { await navigator.clipboard.writeText(u); toast("Lien du profil copié"); } catch { toast(u); } return; }
+      if (b.dataset.cact === "report") return reportProfile(id);
+    });
+
+    /* ---------- Démarrage ---------- */
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && me && sb) refreshUnread(); });
+    if ("serviceWorker" in navigator) {
+      addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").then((r) => r.update()).catch(() => {}));
+    }
+    initSupabase();
+  </script>
+</body>
+</html>
